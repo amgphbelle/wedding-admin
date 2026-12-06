@@ -31,28 +31,31 @@
 
     <section id="dash" class="dash" hidden>
       <div class="dash-head">
-        <div>
-          <nav class="views" aria-label="Views">
-            <button type="button" class="view-btn is-on" data-view="responses">Responses</button>
-            <button type="button" class="view-btn" data-view="activity">Activity</button>
-            <button type="button" class="view-btn" data-view="seating">Seating plan</button>
-          </nav>
-          <p class="meta" id="meta"></p>
-        </div>
+        <h1>RSVP Dashboard</h1>
         <div class="head-actions">
           <button type="button" class="btn btn-ghost" id="refresh">Refresh</button>
           <button type="button" class="btn" id="csv">Download CSV</button>
         </div>
       </div>
+      <nav class="views" aria-label="Dashboard views">
+        <button type="button" class="view-btn is-on" data-view="responses" aria-pressed="true">Responses</button>
+        <button type="button" class="view-btn" data-view="activity" aria-pressed="false">Activity</button>
+        <button type="button" class="view-btn" data-view="seating" aria-pressed="false">Seating plan</button>
+      </nav>
+      <p class="meta dash-meta" id="meta"></p>
 
       <div id="view-responses">
 
       <div class="stats" id="stats"></div>
-      <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+      <div class="completion">
+        <span>RSVP completion</span>
+        <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+        <span id="progress-label"></span>
+      </div>
 
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search names, codes, messages…" aria-label="Search">
-        <div class="filters" role="tablist" aria-label="Filter">
+        <div class="filters" role="group" aria-label="Filter invitations">
           <button type="button" class="chip is-on" data-filter="all">All</button>
           <button type="button" class="chip" data-filter="yes">Attending</button>
           <button type="button" class="chip" data-filter="no">Declined</button>
