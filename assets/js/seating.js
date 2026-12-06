@@ -61,6 +61,7 @@ window.createSeatingPlanner = function (api, token, el) {
       });
       button.style.left = x / 1122 * 100 + '%';
       button.style.top = y / 1402 * 100 + '%';
+      button.style.setProperty('--chair-angle', (table[4] ? 0 : i * 36) + 'deg');
       map.appendChild(button);
       var option = el('option', { value: id, text: 'Seat ' + (i + 1) });
       options.appendChild(option);
