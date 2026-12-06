@@ -111,7 +111,8 @@
 
   function render() {
     var s = data.stats;
-    $('meta').textContent = 'Default RSVP deadline: ' + (data.deadlineText || '—') + ' · Updated ' + fmtDate(data.generated);
+    $('meta').replaceChildren('Default RSVP deadline: ', el('strong', { text: data.deadlineText || '—' }));
+    if (data.generated) $('meta').append(' · Updated ' + fmtDate(data.generated));
     var stats = $('stats'); stats.innerHTML = '';
     [
       ['Attending', s.attending, 'people', 'yes'],
@@ -120,13 +121,14 @@
       ['Replied', s.responded + ' / ' + s.invitations, 'invitations', 'all']
     ].forEach(function (x) {
       stats.appendChild(el('button', { type: 'button', class: 'stat stat-' + x[3], onclick: function () { setFilter(x[3]); } }, [
-        el('span', { class: 'stat-num', text: String(x[1]) }),
         el('span', { class: 'stat-label', text: x[0] }),
+        el('span', { class: 'stat-num', text: String(x[1]) }),
         el('span', { class: 'stat-unit', text: x[2] })
       ]));
     });
-    var pct = s.seats ? Math.round(100 * (s.attending + s.declined) / s.seats) : 0;
+    var pct = s.invitations ? Math.round(100 * s.responded / s.invitations) : 0;
     $('progress-bar').style.width = pct + '%';
+    $('progress-label').textContent = pct + '% (' + s.responded + ' of ' + s.invitations + ' replied)';
     renderList();
   }
 
@@ -171,7 +173,7 @@
       if ((filter === 'yes' || filter === 'no') && g.attending !== filter) cls += ' g-dim';
       var mark = g.attending === 'yes' ? '✓' : g.attending === 'no' ? '✕' : '…';
       return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name }),
-        el('span', { class: 'sr-only', text: g.attending === 'yes' ? ' attending' : g.attending === 'no' ? ' declined' : ' no reply yet' })]);
+        el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' })]);
     });
     var url = link(inv.code);
     var label = !inv.active ? 'Switched off' : st === 'yes' ? 'Attending' : st === 'no' ? 'Declined'
@@ -182,23 +184,22 @@
         el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code })]),
         el('span', { class: 'pill pill-' + (inv.active ? st : 'off'), text: label })
       ]),
+      el('p', { class: 'inv-deadline', text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
+        'RSVP deadline: ' + ((inv.deadlineText ?? data.deadlineText) || '—') + (inv.closed ? ' (closed)' : '') }),
       el('ul', { class: 'guests' }, guests),
       r && r.message ? el('blockquote', { text: r.message }) : null,
       el('div', { class: 'inv-foot' }, [
         el('span', { class: 'foot-meta' }, [
           [r && r.email, r && r.updated ? 'Replied ' + fmtDate(r.updated) : 'No reply yet'].filter(Boolean).join(' · '),
           el('br'),
-          el('span', { text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
-            'RSVP deadline: ' + ((inv.deadlineText ?? data.deadlineText) || '—') + (inv.closed ? ' (closed)' : '') }),
-          el('br'),
           el('span', { class: 'visits', text: inv.visits
             ? 'Opened ' + inv.visits.count + (inv.visits.count === 1 ? ' time' : ' times') + ' · last ' + fmtDate(inv.visits.last)
             : 'Not opened yet' })
         ]),
         url ? el('span', { class: 'foot-actions' }, [
-          el('button', { type: 'button', class: 'link', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }),
-          el('button', { type: 'button', class: 'link', text: 'Copy link', onclick: function () { copy(url); } }),
-          el('a', { class: 'link', href: url + '&preview=1', target: '_blank', rel: 'noopener', text: 'Open', title: 'Preview (not counted as a visit)' })
+          el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }),
+          el('button', { type: 'button', class: 'btn btn-ghost', text: 'Copy link', onclick: function () { copy(url); } }),
+          el('a', { class: 'btn', href: url + '&preview=1', target: '_blank', rel: 'noopener', text: 'Open', title: 'Preview (not counted as a visit)' })
         ]) : null
       ])
     ]);
@@ -250,7 +251,11 @@
 
   function showView(v) {
     view = v;
-    document.querySelectorAll('.view-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-view') === v); });
+    document.querySelectorAll('.view-btn').forEach(function (b) {
+      var active = b.getAttribute('data-view') === v;
+      b.classList.toggle('is-on', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
     $('view-responses').hidden = v !== 'responses';
     $('view-activity').hidden = v !== 'activity';
     $('view-seating').hidden = v !== 'seating';
