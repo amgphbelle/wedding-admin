@@ -103,10 +103,13 @@
   function countOf(inv, val) {
     return inv.response ? inv.response.guests.filter(function (g) { return g.attending === val; }).length : 0;
   }
+  function isAwaitingReply(inv) {
+    return inv.active && !inv.response && !inv.closed && !inv.deadlineInvalid;
+  }
 
   function render() {
     var s = data.stats;
-    $('meta').textContent = 'RSVP deadline: ' + (data.deadlineText || '—') + (data.closed ? ' (closed)' : '') + ' · Updated ' + fmtDate(data.generated);
+    $('meta').textContent = 'Default RSVP deadline: ' + (data.deadlineText || '—') + ' · Updated ' + fmtDate(data.generated);
     var stats = $('stats'); stats.innerHTML = '';
     [
       ['Attending', s.attending, 'people', 'yes'],
@@ -133,13 +136,12 @@
       if (ua !== ub) return ub - ua;
       return a.party.localeCompare(b.party);
     }).filter(function (inv) {
-      var st = statusOf(inv);
       if (filter === 'yes' && !countOf(inv, 'yes')) return false;      // anyone attending (incl. split invitations)
       if (filter === 'no' && !countOf(inv, 'no')) return false;        // anyone declining (incl. split invitations)
-      if (filter === 'wait' && (st !== 'wait' || !inv.active)) return false;
+      if (filter === 'wait' && !isAwaitingReply(inv)) return false;
       if (filter === 'msg' && !(inv.response && inv.response.message)) return false;
-      if (filter === 'opened' && (st !== 'wait' || !inv.visits || !inv.active)) return false;   // opened, no reply
-      if (filter === 'unopened' && (st !== 'wait' || inv.visits || !inv.active)) return false;  // not opened yet
+      if (filter === 'opened' && (!isAwaitingReply(inv) || !inv.visits)) return false;
+      if (filter === 'unopened' && (!isAwaitingReply(inv) || inv.visits)) return false;
       if (!q) return true;
       var hay = [inv.party, inv.code].concat(inv.invited)
         .concat(inv.response ? inv.response.guests.map(function (g) { return g.name; }).concat([inv.response.message, inv.response.email]) : [])
@@ -171,7 +173,8 @@
     });
     var url = link(inv.code);
     var label = !inv.active ? 'Switched off' : st === 'yes' ? 'Attending' : st === 'no' ? 'Declined'
-      : st === 'mixed' ? countOf(inv, 'yes') + ' of ' + inv.response.guests.length + ' attending' : 'Awaiting reply';
+      : st === 'mixed' ? countOf(inv, 'yes') + ' of ' + inv.response.guests.length + ' attending'
+      : inv.deadlineInvalid ? 'Invalid deadline' : inv.closed ? 'Closed · No reply' : 'Awaiting reply';
     return el('article', { class: 'inv inv-' + st + (inv.active ? '' : ' inv-off') }, [
       el('div', { class: 'inv-head' }, [
         el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code })]),
@@ -182,6 +185,9 @@
       el('div', { class: 'inv-foot' }, [
         el('span', { class: 'foot-meta' }, [
           [r && r.email, r && r.updated ? 'Replied ' + fmtDate(r.updated) : 'No reply yet'].filter(Boolean).join(' · '),
+          el('br'),
+          el('span', { text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
+            'RSVP deadline: ' + ((inv.deadlineText ?? data.deadlineText) || '—') + (inv.closed ? ' (closed)' : '') }),
           el('br'),
           el('span', { class: 'visits', text: inv.visits
             ? 'Opened ' + inv.visits.count + (inv.visits.count === 1 ? ' time' : ' times') + ' · last ' + fmtDate(inv.visits.last)
