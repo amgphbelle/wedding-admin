@@ -38,11 +38,40 @@ main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
 .btn-ghost:hover { background: rgba(126,16,32,.06); }
 .link { font: inherit; background: none; border: 0; padding: 0; color: var(--burgundy); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
+/* Reception seating plan */
+.seating { margin-top: 20px; }
+.seating-toolbar, .seating-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.seating-toolbar { justify-content: space-between; }
+.seating-toolbar p { margin: 0; font-weight: 600; }
+.seating #seating-status { min-height: 1.5em; margin: 6px 0 12px; color: var(--burgundy); }
+.seating-editor { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 16px; }
+.seating-roster, .seating-floor { min-width: 0; padding: 14px; border: 1px solid var(--line); background: var(--card); }
+.seating-roster label { display: block; margin-bottom: 8px; font-weight: 600; }
+.seating-roster input, .seating-controls select { max-width: 100%; min-height: 44px; padding: 8px; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); }
+.seating-roster input { width: 100%; }
+.seating-guests { display: grid; gap: 6px; max-height: 65vh; margin-top: 10px; overflow: auto; padding: 3px; }
+.seating-guest { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: grab; overflow-wrap: anywhere; }
+.seating-guest span { font-size: 12px; color: var(--muted); }
+.seating-guest[aria-pressed="true"] { border-color: var(--burgundy); background: var(--pearl); }
+.seating-controls { margin: 8px 0; }
+.seating button:disabled { opacity: .55; cursor: default; }
+.seating-scroll { overflow: auto; max-height: 75vh; border: 1px solid var(--line); background: #fff; }
+.seating-map { position: relative; min-width: 680px; }
+.seating-map img { display: block; width: 100%; height: auto; }
+.seating-chair { position: absolute; display: grid; place-items: center; width: 3.5%; aspect-ratio: 1; padding: 0; transform: translate(-50%, -50%); border: 1px solid transparent; border-radius: 5px; background: transparent; font: 600 11px var(--ui); color: #fff; cursor: pointer; }
+.seating-chair:hover, .seating-chair:focus-visible { border-color: var(--burgundy); background: var(--pearl); }
+.seating-chair.is-occupied { border-color: var(--burgundy); background: var(--burgundy); }
+.seating-chair.is-selected { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .seating-editor { grid-template-columns: minmax(0, 1fr); }
+  .seating-guests { max-height: 25vh; }
+}
+
 /* dashboard */
 .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .dash-head h1 { font-family: var(--serif); font-weight: 600; font-size: 34px; margin: 0; color: var(--burgundy); }
 .meta { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.views { display: flex; gap: 22px; }
+.views { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .view-btn { font-family: var(--serif); font-weight: 600; font-size: 32px; color: #B8A9AB; background: none; border: 0; padding: 0 0 2px; cursor: pointer;
   border-bottom: 2px solid transparent; line-height: 1.1; }
 .view-btn.is-on { color: var(--burgundy); border-bottom-color: var(--burgundy); }
