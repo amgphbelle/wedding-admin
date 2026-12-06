@@ -249,6 +249,7 @@
         el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' })]);
     });
     var url = link(inv.code);
+    var previewUrl = url && data.visitPreviewKey ? url + '&preview=' + encodeURIComponent(data.visitPreviewKey) : url;
     var label = !inv.active ? 'Switched off' : st === 'yes' ? 'Attending' : st === 'no' ? 'Declined'
       : st === 'mixed' ? countOf(inv, 'yes') + ' of ' + inv.response.guests.length + ' attending'
       : inv.deadlineInvalid ? 'Invalid deadline' : inv.closed ? 'Closed · No reply' : 'Awaiting reply';
@@ -272,7 +273,7 @@
         url ? el('span', { class: 'foot-actions' }, [
           el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }),
           el('button', { type: 'button', class: 'btn btn-ghost', text: 'Copy link', onclick: function () { copy(url); } }),
-          el('a', { class: 'btn', href: url + '&preview=1', target: '_blank', rel: 'noopener', text: 'Open', title: 'Preview (not counted as a visit)' })
+          el('a', { class: 'btn', href: previewUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open', title: data.visitPreviewKey ? 'Preview without logging a visit' : 'Open invitation (logs a visit)' })
         ]) : null
       ])
     ]);
