@@ -35,6 +35,7 @@
           <nav class="views" aria-label="Views">
             <button type="button" class="view-btn is-on" data-view="responses">Responses</button>
             <button type="button" class="view-btn" data-view="activity">Activity</button>
+            <button type="button" class="view-btn" data-view="seating">Seating plan</button>
           </nav>
           <p class="meta" id="meta"></p>
         </div>
@@ -77,6 +78,32 @@
         <p class="count" id="feed-count"></p>
         <div id="feed" class="feed"></div>
       </div>
+      <section id="view-seating" class="seating" aria-label="Reception seating plan" hidden>
+        <div class="seating-toolbar">
+          <p id="seating-count"></p>
+          <button type="button" class="btn" id="seating-save" disabled>Save seating plan</button>
+        </div>
+        <p id="seating-status" class="meta" role="status"></p>
+        <div id="seating-editor" class="seating-editor" hidden>
+          <aside class="seating-roster">
+            <label for="seating-search">Confirmed guests</label>
+            <input type="search" id="seating-search" placeholder="Search names or parties">
+            <div id="seating-guests" class="seating-guests"></div>
+          </aside>
+          <div class="seating-floor">
+            <p class="meta">Drag a guest onto an open chair, or select a guest and then tap a chair. Use the seat menu to assign without scrolling the map.</p>
+            <div class="seating-controls">
+              <select id="seating-picker" aria-label="Choose an open seat" disabled><option value="">Choose an open seat</option></select>
+              <button type="button" class="btn btn-ghost" id="seating-remove" disabled>Unseat guest</button>
+            </div>
+            <div class="seating-scroll" tabindex="0" aria-label="Scrollable reception floor plan">
+              <div id="seating-map" class="seating-map">
+                <img src="assets/img/reception-layout.png" width="1122" height="1402" alt="Reception floor plan with stage, VIP, numbered, and buffer tables" loading="lazy" draggable="false">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </section>
 
     <div id="history" class="modal" hidden>
@@ -94,6 +121,7 @@
 
   <script src="assets/js/config.js"></script>
   <script src="assets/js/api.js"></script>
+  <script src="assets/js/seating.js"></script>
   <script src="assets/js/admin.js"></script>
 </body>
 </html>
