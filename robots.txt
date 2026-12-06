@@ -1,2 +1,8 @@
+User-agent: facebookexternalhit
+Allow: /$
+Allow: /?c=
+Allow: /assets/img/monogram-preview.jpg$
+Disallow: /
+
 User-agent: *
 Disallow: /
