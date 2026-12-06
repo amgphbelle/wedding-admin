@@ -22,6 +22,9 @@
     rsvp: function (payload) { payload.action = 'rsvp'; return post(payload); },
     admin: function (token) { return post({ action: 'admin', token: token }); },
     activity: function (token, code) { return post({ action: 'activity', token: token, code: code || '' }); },
+    seating: function (token, plan) {
+      return post(Object.assign({ action: 'seating', token: token }, plan));
+    },
     image: function (code, id) { return get({ action: 'image', code: code, id: id }); },
     // fire-and-forget: the page never waits for this
     visit: function (code) {
@@ -101,6 +104,24 @@
         return { code: inv.code, party: inv.party, active: inv.active !== false, invited: inv.guests.slice(), response: r, visits: (s.visits || {})[inv.code] || null };
       });
       return later({ ok: true, admin: 'demo@example.com', couple: s.couple || window.WEDDING_DEMO_DATA.couple, stats: st, invitations: list, siteUrl: CFG.siteUrl || '../wedding-site/index.html', deadline: s.deadline, deadlineText: s.deadlineText, closed: false, generated: new Date().toISOString() });
+    },
+    seating: function (token, plan) {
+      var s = load();
+      var saved = s.seating || { assignments: {}, revision: '' };
+      if (plan) {
+        if (saved.revision !== plan.revision) return later({ ok: false, error: 'seating_conflict' });
+        saved = { assignments: plan.assignments, revision: String(Date.now()) };
+        s.seating = saved; save(s);
+      }
+      var guests = [];
+      s.invitations.forEach(function (inv) {
+        var response = s.responses[inv.code];
+        if (inv.active === false || !response) return;
+        response.guests.forEach(function (guest, index) {
+          if (guest.attending === 'yes') guests.push({ id: JSON.stringify([inv.code, index]), name: guest.name, party: inv.party });
+        });
+      });
+      return later({ ok: true, guests: guests, assignments: saved.assignments, revision: saved.revision });
     },
     image: function (code, id) {
       return demoImages().then(function (imgs) {

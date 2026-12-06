@@ -1,0 +1,211 @@
+/* Reception image coordinates in its native 1122 × 1402 pixel space. */
+window.createSeatingPlanner = function (api, token, el) {
+  var byId = function (id) { return document.getElementById('seating-' + id); };
+  var map = byId('map'), roster = byId('guests'), picker = byId('picker');
+  var save = byId('save'), remove = byId('remove'), search = byId('search');
+  var guests = new Map(), seats = new Map(), assignments = {};
+  var revision = '', selected = '', dragging = '', request = 0, loaded = false, busy = false, dirty = false;
+  var tables = [
+    ['VIP1', 'VIP 1', 365, 274, 78], ['VIP2', 'VIP 2', 717, 274, 77],
+    ['VIP3', 'VIP 3', 719, 650], ['T1', 'Table 1', 131, 494], ['T2', 'Table 2', 359, 649],
+    ['T3', 'Table 3', 151, 838], ['T4', 'Table 4', 360, 1013], ['T5', 'Table 5', 953, 494],
+    ['T6', 'Table 6', 929, 838], ['T7', 'Table 7', 720, 1013],
+    ['BL', 'Buffer left', 173, 1227], ['BR', 'Buffer right', 912, 1227]
+  ];
+
+  function status(message) { byId('status').textContent = message; }
+  function seatOf(id) {
+    return Object.keys(assignments).find(function (seat) { return assignments[seat] === id; });
+  }
+  function assign(id, seat) {
+    if (busy || !guests.has(id) || !seats.has(seat)) return;
+    if (assignments[seat] === id) return;
+    if (assignments[seat]) {
+      status('That seat is occupied. Choose an open seat or unseat its guest first.');
+      return;
+    }
+    var former = seatOf(id);
+    if (former) delete assignments[former];
+    assignments[seat] = id;
+    selected = id;
+    dirty = true;
+    status(guests.get(id).name + ' assigned to ' + seats.get(seat).label + '. Save to share this change.');
+    render();
+  }
+
+  tables.forEach(function (table) {
+    var options = el('optgroup', { label: table[1] });
+    picker.appendChild(options);
+    for (let i = 0; i < 10; i++) {
+      let id = table[0] + '-' + (i + 1);
+      var angle = i * Math.PI / 5;
+      var x = table[2] + (table[4] ? (i < 5 ? -table[4] : table[4]) : 81 * Math.sin(angle));
+      var y = table[3] + (table[4] ? (i % 5) * 46 : -82 * Math.cos(angle));
+      var label = table[1] + ', seat ' + (i + 1);
+      var button = el('button', {
+        type: 'button', class: 'seating-chair',
+        onclick: function () {
+          if (selected) assign(selected, id);
+          else if (assignments[id]) selectGuest(assignments[id]);
+          else status('Select a confirmed guest first.');
+        },
+        ondragover: function (e) {
+          if (dragging && !busy && !assignments[id]) e.preventDefault();
+        },
+        ondrop: function (e) {
+          e.preventDefault();
+          var guest = dragging;
+          dragging = '';
+          if (guest) assign(guest, id);
+        }
+      });
+      button.style.left = x / 1122 * 100 + '%';
+      button.style.top = y / 1402 * 100 + '%';
+      map.appendChild(button);
+      var option = el('option', { value: id, text: 'Seat ' + (i + 1) });
+      options.appendChild(option);
+      seats.set(id, { button: button, label: label, option: option });
+    }
+  });
+
+  function selectGuest(id) {
+    if (busy) return;
+    selected = id;
+    status(guests.get(id).name + ' selected. Choose an open seat.');
+    renderControls();
+    roster.querySelectorAll('[data-guest]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.guest === selected));
+    });
+  }
+
+  function renderRoster() {
+    var focused = document.activeElement && document.activeElement.dataset.guest;
+    var query = search.value.trim().toLowerCase();
+    var list = Array.from(guests.values()).filter(function (guest) {
+      return (guest.name + ' ' + guest.party).toLowerCase().includes(query);
+    });
+    list.sort(function (a, b) {
+      return Number(!!seatOf(a.id)) - Number(!!seatOf(b.id)) || a.name.localeCompare(b.name);
+    });
+    roster.replaceChildren();
+    list.forEach(function (guest) {
+      var seat = seatOf(guest.id);
+      var button = el('button', {
+        type: 'button', class: 'seating-guest', 'data-guest': guest.id, 'aria-pressed': String(guest.id === selected),
+        draggable: 'true', disabled: busy,
+        onclick: function () { selectGuest(guest.id); },
+        ondragstart: function (e) {
+          if (busy) { e.preventDefault(); return; }
+          dragging = guest.id;
+          e.dataTransfer.setData('application/x-wedding-guest', 'guest');
+          e.dataTransfer.effectAllowed = 'move';
+          selectGuest(guest.id);
+        },
+        ondragend: function () { dragging = ''; }
+      }, [
+        el('strong', { text: guest.name }),
+        el('span', { text: guest.party + ' · ' + (seat ? seats.get(seat).label : 'Unassigned') })
+      ]);
+      roster.appendChild(button);
+      if (focused === guest.id) button.focus({ preventScroll: true });
+    });
+    if (!list.length) roster.appendChild(el('p', { class: 'meta', text: query ? 'No matching guests.' : 'No confirmed guests yet.' }));
+  }
+
+  function renderControls() {
+    seats.forEach(function (seat, id) {
+      var guest = guests.get(assignments[id]);
+      var label = seat.label + (guest ? ' · ' + guest.name : ' · Open');
+      seat.button.title = label;
+      seat.button.setAttribute('aria-label', label);
+      seat.button.textContent = guest ? guest.name.trim().split(/\s+/).slice(0, 2).map(function (name) {
+        return name.charAt(0).toUpperCase();
+      }).join('') : '';
+      seat.button.classList.toggle('is-occupied', !!guest);
+      seat.button.classList.toggle('is-selected', !!guest && guest.id === selected);
+      seat.button.disabled = busy;
+      seat.option.disabled = !!guest;
+    });
+    picker.disabled = busy || !selected;
+    remove.disabled = busy || !selected || !seatOf(selected);
+    save.disabled = busy || !dirty;
+    var assigned = Object.keys(assignments).length;
+    byId('count').textContent = assigned + ' seated · ' + (guests.size - assigned) + ' unassigned · ' + (seats.size - assigned) + ' open seats';
+  }
+
+  function render() { renderControls(); renderRoster(); }
+  function sync(plan) {
+    if (busy) return;
+    var attempt = ++request;
+    busy = true;
+    render();
+    status(plan ? 'Saving seating plan…' : 'Loading seating plan…');
+    api.seating(token(), plan).then(function (res) {
+      if (attempt !== request) return;
+      if (!res.ok) {
+        var messages = {
+          unknown_action: 'Deploy the updated Apps Script to enable the seating plan.',
+          seating_conflict: 'Another admin saved a newer plan. Your draft is still here. Use Refresh to load their plan before editing again.',
+          seating_guest_changed: 'A guest’s RSVP or invitation changed. Use Refresh to reload confirmed guests.',
+          seating_sheet_layout: 'The Seating Plan tab already contains other data. Rename that tab to keep it, then refresh.',
+          token_expired: 'Your sign-in expired. Sign in again, then reload the plan.'
+        };
+        status(messages[res.error] || 'Couldn’t load or save the seating plan. Try again.');
+        return;
+      }
+      guests = new Map(res.guests.map(function (guest) { return [guest.id, guest]; }));
+      assignments = Object.fromEntries(Object.entries(res.assignments).filter(function (entry) {
+        return seats.has(entry[0]) && guests.has(entry[1]);
+      }));
+      revision = res.revision;
+      if (!guests.has(selected)) selected = '';
+      dirty = false;
+      loaded = true;
+      byId('editor').hidden = false;
+      status(plan ? 'Seating plan saved.' : '');
+    }).catch(function () {
+      if (attempt === request) status(plan ? 'Couldn’t confirm the save. Your draft is still here.' : 'Couldn’t load the seating plan. Try Refresh.');
+    }).finally(function () {
+      if (attempt !== request) return;
+      busy = false;
+      render();
+    });
+  }
+
+  save.addEventListener('click', function () { if (dirty) sync({ revision: revision, assignments: assignments }); });
+  search.addEventListener('input', renderRoster);
+  picker.addEventListener('change', function () {
+    if (picker.value) assign(selected, picker.value);
+    picker.value = '';
+  });
+  remove.addEventListener('click', function () {
+    var seat = seatOf(selected);
+    if (!seat || busy) return;
+    delete assignments[seat];
+    dirty = true;
+    status(guests.get(selected).name + ' unseated. Save to share this change.');
+    render();
+  });
+  window.addEventListener('beforeunload', function (event) {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
+  return {
+    open: function () { if (!loaded || !dirty) sync(); },
+    reload: function () {
+      if (!dirty || window.confirm('Discard your unsaved seating changes and reload the shared plan?')) sync();
+    },
+    reset: function () {
+      request++;
+      guests.clear();
+      assignments = {};
+      selected = dragging = revision = search.value = '';
+      loaded = busy = dirty = false;
+      byId('editor').hidden = true;
+      status('');
+      render();
+    }
+  };
+};

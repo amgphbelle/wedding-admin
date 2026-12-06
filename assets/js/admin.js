@@ -6,6 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var data = null, filter = 'all', query = '';
   var activity = null, feedFilter = 'all', feedQuery = '', view = 'responses';
+  var seating;
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -31,7 +32,7 @@
 
   /* ---------------- sign-in ---------------- */
   function signinMessage(t) { $('signin-msg').textContent = t || ''; }
-  function showSignin() { $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; setNames(''); }
+  function showSignin() { $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; seating.reset(); setNames(''); }
   // the couple's names come from the Sheet and only show while signed in
   function setNames(names) {
     $('brand-text').textContent = names || 'RSVP Dashboard';
@@ -61,6 +62,7 @@
       $('who-email').textContent = res.admin;
       setNames(res.couple && res.couple.full);
       render();
+      if (view === 'seating' && !quiet) seating.open();
       if (quiet) toast('Updated');
     }).catch(function () { signinMessage('Couldn’t reach the RSVP service. Check your connection.'); });
   }
@@ -251,8 +253,10 @@
     document.querySelectorAll('.view-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-view') === v); });
     $('view-responses').hidden = v !== 'responses';
     $('view-activity').hidden = v !== 'activity';
+    $('view-seating').hidden = v !== 'seating';
     $('csv').hidden = v !== 'responses';
     if (v === 'activity') loadActivity();
+    if (v === 'seating') seating.open();
   }
 
   function loadActivity(quiet) {
@@ -324,8 +328,10 @@
 
   /* ---------------- start ---------------- */
   function init() {
+    seating = window.createSeatingPlanner(API, token, el);
     $('signout').addEventListener('click', signOut);
     $('refresh').addEventListener('click', function () {
+      if (view === 'seating') { seating.reload(); return; }
       fetchData(token(), true);
       if (view === 'activity') loadActivity(true);
     });
