@@ -156,6 +156,9 @@ blockquote { margin: 0; padding: 8px 12px; background: #FBF6F4; border-left: 2px
 .guest-table { width: 100%; border: 1px solid var(--frame); border-radius: 12px; border-spacing: 0; text-align: left; background: var(--card); }
 .guest-table th, .guest-table td { padding: 12px 16px; overflow-wrap: anywhere; }
 .guest-table th { color: var(--burgundy-deep); }
+.guest-sort { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 6px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.guest-sort:hover, .guest-table th[aria-sort] .guest-sort { background: var(--pearl); border-color: var(--frame); }
+.guest-sort span { color: var(--muted); }
 .guest-table td { border-top: 1px solid var(--line); }
 .guest-table .pill { display: inline-block; max-width: 100%; }
 .guest-list-name { font-weight: 600; }
@@ -169,10 +172,13 @@ blockquote { margin: 0; padding: 8px 12px; background: #FBF6F4; border-left: 2px
   .list { grid-template-columns: minmax(0, 1fr); }
   #view-responses .toolbar input { flex-basis: 100%; }
   .guest-table { display: block; }
-  .guest-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .guest-table thead { display: block; }
+  .guest-table thead tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 8px 12px; }
+  .guest-table th { padding: 0; font-size: 13px; }
+  .guest-sort { width: 100%; justify-content: space-between; }
   .guest-table tbody { display: block; }
   .guest-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 12px; }
-  .guest-table tbody tr + tr { border-top: 1px solid var(--line); }
+  .guest-table tbody tr { border-top: 1px solid var(--line); }
   .guest-table td { padding: 0; border: 0; }
   .guest-table td[data-label] { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
   .guest-table td[data-label]::before { content: attr(data-label) ': '; }
