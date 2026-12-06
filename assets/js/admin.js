@@ -5,6 +5,7 @@
   var TOKEN_KEY = 'wedding-admin-token';
   var $ = function (id) { return document.getElementById(id); };
   var data = null, filter = 'all', query = '', layout = 'cards';
+  var guestSort = 'name', guestSortDirection = 1;
   var activity = null, feedFilter = 'all', feedQuery = '', view = 'responses';
   var seating;
 
@@ -189,12 +190,8 @@
           status = guest.attending ? status + ' · Switched off' : 'Switched off';
           pill = 'off';
         }
-        rows.push(el('tr', { role: 'row' }, [
-          el('td', { role: 'cell', class: 'guest-list-name', text: guest.name }),
-          el('td', { role: 'cell', 'data-label': 'Party Name', text: inv.party }),
-          el('td', { role: 'cell', class: 'guest-list-status' }, [el('span', { class: 'pill pill-' + pill, text: status })]),
-          el('td', { role: 'cell', 'data-label': 'RSVP deadline', text: invitationDeadline(inv) })
-        ]));
+        rows.push({ name: guest.name, party: inv.party, status: status, pill: pill, deadline: invitationDeadline(inv),
+          cutoff: inv.deadlineInvalid ? NaN : Date.parse(inv.deadlineText ?? data.deadlineText ?? '') });
       });
     });
     $('count').textContent = rows.length + (rows.length === 1 ? ' guest' : ' guests');
@@ -202,12 +199,38 @@
       $('guest-list').replaceChildren(el('p', { class: 'empty', text: 'No guests match this view.' }));
       return;
     }
-    var headings = ['Guest name', 'Party Name', 'RSVP status', 'RSVP deadline'];
+    rows.sort(function (a, b) {
+      if (guestSort !== 'cutoff') {
+        return guestSortDirection * a[guestSort].localeCompare(b[guestSort], undefined, { sensitivity: 'base' });
+      }
+      var aMissing = Number.isNaN(a.cutoff), bMissing = Number.isNaN(b.cutoff);
+      if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
+      return guestSortDirection * (a.cutoff - b.cutoff);
+    });
+    var headings = [['name', 'Guest name'], ['party', 'Party Name'], ['status', 'RSVP status'], ['cutoff', 'RSVP deadline']];
     $('guest-list').replaceChildren(el('table', { role: 'table', class: 'guest-table', 'aria-label': 'Guest RSVP list' }, [
-      el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, headings.map(function (label) {
-        return el('th', { role: 'columnheader', scope: 'col', text: label });
+      el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, headings.map(function (heading) {
+        var key = heading[0], active = key === guestSort;
+        var direction = guestSortDirection === 1 ? 'ascending' : 'descending';
+        return el('th', { role: 'columnheader', scope: 'col', 'aria-sort': active ? direction : null }, [
+          el('button', { type: 'button', class: 'guest-sort', 'data-sort': key, onclick: function () {
+            guestSortDirection = key === guestSort ? -guestSortDirection : 1;
+            guestSort = key;
+            renderList();
+            $('guest-list').querySelector('[data-sort="' + key + '"]').focus({ preventScroll: true });
+          } }, [
+            heading[1], el('span', { 'aria-hidden': 'true', text: active ? (direction === 'ascending' ? '↑' : '↓') : '↕' })
+          ])
+        ]);
       }))]),
-      el('tbody', { role: 'rowgroup' }, rows)
+      el('tbody', { role: 'rowgroup' }, rows.map(function (row) {
+        return el('tr', { role: 'row' }, [
+          el('td', { role: 'cell', class: 'guest-list-name', text: row.name }),
+          el('td', { role: 'cell', 'data-label': 'Party Name', text: row.party }),
+          el('td', { role: 'cell', class: 'guest-list-status' }, [el('span', { class: 'pill pill-' + row.pill, text: row.status })]),
+          el('td', { role: 'cell', 'data-label': 'RSVP deadline', text: row.deadline })
+        ]);
+      }))
     ]));
   }
 
