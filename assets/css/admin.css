@@ -58,10 +58,11 @@ main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
 .seating-scroll { overflow: auto; max-height: 75vh; border: 1px solid var(--line); background: #fff; }
 .seating-map { position: relative; min-width: 680px; }
 .seating-map img { display: block; width: 100%; height: auto; }
-.seating-chair { position: absolute; display: grid; place-items: center; width: 3.5%; aspect-ratio: 1; padding: 0; transform: translate(-50%, -50%); border: 1px solid transparent; border-radius: 5px; background: transparent; font: 600 11px var(--ui); color: #fff; cursor: pointer; }
-.seating-chair:hover, .seating-chair:focus-visible { border-color: var(--burgundy); background: var(--pearl); }
-.seating-chair.is-occupied { border-color: var(--burgundy); background: var(--burgundy); }
-.seating-chair.is-selected { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.seating-chair { position: absolute; display: grid; place-items: center; width: 3.5%; aspect-ratio: 1; padding: 0; transform: translate(-50%, -50%); border: 0; background: transparent; font: 600 11px var(--ui); color: #fff; cursor: pointer; }
+.seating-chair::before { content: ''; position: absolute; inset: 16%; z-index: -1; transform: rotate(var(--chair-angle)); border: 1px solid transparent; border-radius: 3px; pointer-events: none; }
+.seating-chair:hover::before, .seating-chair:focus-visible::before { border-color: var(--burgundy); background: var(--pearl); }
+.seating-chair.is-occupied::before { border-color: var(--burgundy); background: var(--burgundy); }
+.seating-chair.is-selected::before { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
 @media (max-width: 700px) {
   .seating-editor { grid-template-columns: minmax(0, 1fr); }
   .seating-guests { max-height: 25vh; }
