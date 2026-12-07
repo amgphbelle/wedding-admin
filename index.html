@@ -106,7 +106,19 @@
             </div>
             <div class="seating-scroll" tabindex="0" aria-label="Scrollable reception floor plan">
               <div id="seating-map" class="seating-map">
-                <img src="assets/img/reception-layout.png" width="1122" height="1402" alt="Reception floor plan with stage, VIP, numbered, and buffer tables" loading="lazy" draggable="false">
+                <svg class="seating-layout" viewBox="0 0 1122 1402" role="img" aria-labelledby="seating-layout-title">
+                  <title id="seating-layout-title">Reception floor plan with stage, VIP, numbered, and buffer tables</title>
+                  <rect class="seating-fixture" x="370" y="26" width="336" height="120" rx="6"/>
+                  <rect class="seating-fixture" x="456" y="42" width="166" height="68" rx="9"/>
+                  <text x="538" y="169">Stage</text>
+                  <circle class="seating-fixture" cx="293" cy="134" r="50"/>
+                  <text x="293" y="134">Cake</text>
+                  <text x="138" y="188">Band</text>
+                  <path class="seating-table" d="M748 156 L852 168 A53 53 0 0 1 748 156 Z"/>
+                  <text x="810" y="82">Couple’s table</text>
+                  <rect class="seating-fixture" x="1026" y="156" width="36" height="178" rx="4"/>
+                  <text x="940" y="265">Tech booth</text>
+                </svg>
               </div>
             </div>
           </div>
