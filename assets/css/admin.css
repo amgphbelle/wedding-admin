@@ -144,6 +144,7 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .guests li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .mark { flex: 0 0 16px; text-align: center; font-weight: 700; }
 .guest-status { color: var(--muted); font-size: 13px; }
+.guest-edit { margin-inline-start: 4px; font-size: 13px; }
 .guest-status::before { content: '— '; }
 .g-yes .mark { color: var(--green); } .g-no .mark { color: #B23C3C; } .g-wait { color: var(--muted); }
 .g-dim { opacity: .38; }
