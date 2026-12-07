@@ -21,6 +21,9 @@
     invite: function (code) { return get({ action: 'invite', code: code }); },
     rsvp: function (payload) { payload.action = 'rsvp'; return post(payload); },
     admin: function (token) { return post({ action: 'admin', token: token }); },
+    renameGuest: function (token, code, oldName, newName) {
+      return post({ action: 'renameGuest', token: token, code: code, oldName: oldName, newName: newName });
+    },
     activity: function (token, code) { return post({ action: 'activity', token: token, code: code || '' }); },
     seating: function (token, plan) {
       return post(Object.assign({ action: 'seating', token: token }, plan));
@@ -120,6 +123,9 @@
         response.guests.forEach(function (guest, index) {
           if (guest.attending === 'yes') guests.push({ id: JSON.stringify([inv.code, index]), name: guest.name, party: inv.party });
         });
+      });
+      ((s.couple || window.WEDDING_DEMO_DATA.couple || {}).names || []).slice(0, 2).forEach(function (name, index) {
+        guests.push({ id: 'couple-' + (index + 1), name: name, party: 'Couple’s table', couple: true });
       });
       return later({ ok: true, guests: guests, assignments: saved.assignments, revision: saved.revision });
     },

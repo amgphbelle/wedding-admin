@@ -1,4 +1,4 @@
-/* Reception image coordinates in its native 1122 × 1402 pixel space. */
+/* Reception layout coordinates share the floor plan’s 1122 × 1402 view box. */
 window.createSeatingPlanner = function (api, token, el) {
   var byId = function (id) { return document.getElementById('seating-' + id); };
   var map = byId('map'), roster = byId('guests'), picker = byId('picker');
@@ -19,6 +19,10 @@ window.createSeatingPlanner = function (api, token, el) {
   }
   function assign(id, seat) {
     if (busy || !guests.has(id) || !seats.has(seat)) return;
+    if (!canSit(id, seat)) {
+      status('The two chairs at the couple’s table are reserved for the couple.');
+      return;
+    }
     if (assignments[seat] === id) return;
     if (assignments[seat]) {
       status('That seat is occupied. Choose an open seat or unseat its guest first.');
@@ -33,14 +37,38 @@ window.createSeatingPlanner = function (api, token, el) {
     render();
   }
 
+  function canSit(id, seat) {
+    return seat.startsWith('COUPLE-') === !!guests.get(id)?.couple;
+  }
+
+  var drawing = map.querySelector('.seating-layout');
+  function draw(tag, attrs, label) {
+    var element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (key) { element.setAttribute(key, attrs[key]); });
+    if (label) element.textContent = label;
+    drawing.appendChild(element);
+  }
   tables.forEach(function (table) {
+    var x = table[2], y = table[3];
+    if (table[4]) {
+      draw('rect', { class: 'seating-table', x: x - 55, y: y - 27, width: 110, height: 233, rx: 5 });
+      y += 89;
+    } else {
+      draw('circle', { class: 'seating-table', cx: x, cy: y, r: 59 });
+    }
+    var label = table[0].startsWith('T') ? table[0].slice(1) : table[1].split(' ')[0] === 'Buffer' ? 'Buffer' : table[1];
+    draw('text', { x: x, y: y }, label);
+  });
+
+  tables.concat([['COUPLE', 'Couple’s table']]).forEach(function (table) {
+    var couple = table[0] === 'COUPLE';
     var options = el('optgroup', { label: table[1] });
     picker.appendChild(options);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < (couple ? 2 : 10); i++) {
       let id = table[0] + '-' + (i + 1);
       var angle = i * Math.PI / 5;
-      var x = table[2] + (table[4] ? (i < 5 ? -table[4] : table[4]) : 81 * Math.sin(angle));
-      var y = table[3] + (table[4] ? (i % 5) * 46 : -82 * Math.cos(angle));
+      var x = couple ? 784 + i * 41 : table[2] + (table[4] ? (i < 5 ? -table[4] : table[4]) : 81 * Math.sin(angle));
+      var y = couple ? 138 + i * 4 : table[3] + (table[4] ? (i % 5) * 46 : -82 * Math.cos(angle));
       var label = table[1] + ', seat ' + (i + 1);
       var button = el('button', {
         type: 'button', class: 'seating-chair',
@@ -50,7 +78,7 @@ window.createSeatingPlanner = function (api, token, el) {
           else status('Select a confirmed guest first.');
         },
         ondragover: function (e) {
-          if (dragging && !busy && !assignments[id]) e.preventDefault();
+          if (dragging && !busy && !assignments[id] && canSit(dragging, id)) e.preventDefault();
         },
         ondrop: function (e) {
           e.preventDefault();
@@ -61,7 +89,7 @@ window.createSeatingPlanner = function (api, token, el) {
       });
       button.style.left = x / 1122 * 100 + '%';
       button.style.top = y / 1402 * 100 + '%';
-      button.style.setProperty('--chair-angle', (table[4] ? 0 : i * 36) + 'deg');
+      button.style.setProperty('--chair-angle', (couple ? 8 : table[4] ? 0 : i * 36) + 'deg');
       map.appendChild(button);
       var option = el('option', { value: id, text: 'Seat ' + (i + 1) });
       options.appendChild(option);
@@ -125,7 +153,7 @@ window.createSeatingPlanner = function (api, token, el) {
       seat.button.classList.toggle('is-occupied', !!guest);
       seat.button.classList.toggle('is-selected', !!guest && guest.id === selected);
       seat.button.disabled = busy;
-      seat.option.disabled = !!guest;
+      seat.option.disabled = !!guest || !canSit(selected, id);
     });
     picker.disabled = busy || !selected;
     remove.disabled = busy || !selected || !seatOf(selected);

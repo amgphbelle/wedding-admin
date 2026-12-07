@@ -246,7 +246,9 @@
       if ((filter === 'yes' || filter === 'no') && g.attending !== filter) cls += ' g-dim';
       var mark = g.attending === 'yes' ? '✓' : g.attending === 'no' ? '✕' : '…';
       return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name }),
-        el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' })]);
+        el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' }),
+        API.renameGuest ? el('button', { type: 'button', class: 'link guest-edit', text: 'Edit name',
+          'aria-label': 'Edit name for ' + g.name, onclick: function (event) { editGuestName(inv, g.name, event.currentTarget); } }) : null]);
     });
     var url = link(inv.code);
     var previewUrl = url && data.visitPreviewKey ? url + '&preview=' + encodeURIComponent(data.visitPreviewKey) : url;
@@ -277,6 +279,34 @@
         ]) : null
       ])
     ]);
+  }
+
+  async function editGuestName(inv, oldName, button) {
+    var entered = window.prompt('Edit guest name', oldName);
+    if (entered === null || entered.trim() === oldName) return;
+    var newName = entered.trim();
+    if (!newName || newName.length > 150) { toast('Enter a name of 1–150 characters.'); return; }
+    var currentToken = token();
+    button.disabled = true;
+    try {
+      var result = await API.renameGuest(currentToken, inv.code, oldName, newName);
+      if (token() !== currentToken) return;
+      if (result.ok) {
+        await fetchData(currentToken, true);
+        return;
+      }
+      var messages = {
+        guest_changed: 'This guest could not be matched. Refresh and check the invitation.',
+        duplicate_name: 'That name is already on this invitation.',
+        busy: 'The dashboard is busy. Try again.',
+        unknown_action: 'Deploy the updated Apps Script to enable name editing.'
+      };
+      toast(messages[result.error] || 'Couldn’t confirm the name change. Refresh before trying again.');
+    } catch (error) {
+      toast('Couldn’t confirm the name change. Refresh before trying again.');
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function copy(text) {
