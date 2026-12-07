@@ -104,10 +104,22 @@
               <select id="seating-picker" aria-label="Choose an open seat" disabled><option value="">Choose an open seat</option></select>
               <button type="button" class="btn btn-ghost" id="seating-remove" disabled>Unseat guest</button>
             </div>
+            <div class="seating-map-controls">
+              <div class="layout-toggle" role="group" aria-label="Floor plan orientation">
+                <button type="button" class="chip is-on" id="seating-portrait" aria-pressed="true">Portrait</button>
+                <button type="button" class="chip" id="seating-landscape" aria-pressed="false">Landscape</button>
+              </div>
+              <div class="layout-toggle" role="group" aria-label="Floor plan zoom">
+                <button type="button" class="chip" id="seating-zoom-out" aria-label="Zoom out">−</button>
+                <button type="button" class="chip" id="seating-fit" aria-label="Fit floor plan" aria-pressed="true">Fit</button>
+                <button type="button" class="chip" id="seating-zoom-in" aria-label="Zoom in">+</button>
+              </div>
+            </div>
             <div class="seating-scroll" tabindex="0" aria-label="Scrollable reception floor plan">
               <div id="seating-map" class="seating-map">
                 <svg class="seating-layout" viewBox="0 0 1122 1402" role="img" aria-labelledby="seating-layout-title">
                   <title id="seating-layout-title">Reception floor plan with stage, VIP, numbered, and buffer tables</title>
+                  <g class="seating-drawing">
                   <rect class="seating-fixture" x="370" y="26" width="336" height="120" rx="6"/>
                   <rect class="seating-fixture" x="456" y="42" width="166" height="68" rx="9"/>
                   <text x="538" y="169">Stage</text>
@@ -118,6 +130,7 @@
                   <text x="810" y="82">Couple’s table</text>
                   <rect class="seating-fixture" x="1026" y="156" width="36" height="178" rx="4"/>
                   <text x="940" y="265">Tech booth</text>
+                  </g>
                 </svg>
               </div>
             </div>
