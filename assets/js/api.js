@@ -20,7 +20,8 @@
   var live = {
     invite: function (code) { return get({ action: 'invite', code: code }); },
     rsvp: function (payload) { payload.action = 'rsvp'; return post(payload); },
-    admin: function (token) { return post({ action: 'admin', token: token }); },
+    admin: function (token, remember) { return post({ action: 'admin', token: token, remember: remember === true }); },
+    adminSignOut: function (token) { return post({ action: 'adminSignOut', token: token }); },
     renameGuest: function (token, code, oldName, newName) {
       return post({ action: 'renameGuest', token: token, code: code, oldName: oldName, newName: newName });
     },

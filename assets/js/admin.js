@@ -3,6 +3,8 @@
   var CFG = window.WEDDING_CONFIG || {};
   var API = window.WeddingAPI;
   var TOKEN_KEY = 'wedding-admin-token';
+  var REMEMBER_KEY = 'wedding-admin-remembered-session';
+  var activeToken = '', signingOut = false, authGeneration = 0;
   var $ = function (id) { return document.getElementById(id); };
   var data = null, filter = 'all', query = '', layout = 'cards';
   var guestSort = 'name', guestSortDirection = 1;
@@ -50,14 +52,31 @@
     }
   }
 
-  function fetchData(token, quiet) {
+  function clearSession(token) {
+    activeToken = '';
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    try { if (localStorage.getItem(REMEMBER_KEY) === token) localStorage.removeItem(REMEMBER_KEY); } catch (e) {}
+  }
+
+  function fetchData(token, quiet, remember) {
+    if (signingOut) return;
+    var attempt = ++authGeneration;
     if (!quiet) signinMessage('Loading…');
-    return API.admin(token).then(function (res) {
+    return API.admin(token, remember).then(function (res) {
+      if (attempt !== authGeneration) {
+        if (res.sessionToken) API.adminSignOut(res.sessionToken).catch(function () {});
+        return;
+      }
       if (!res.ok) {
-        try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+        clearSession(token);
         showSignin(); signinMessage(errorText(res)); return;
       }
-      try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+      activeToken = res.sessionToken || token;
+      try { sessionStorage.setItem(TOKEN_KEY, activeToken); } catch (e) {}
+      if (res.sessionToken) {
+        try { localStorage.setItem(REMEMBER_KEY, activeToken); }
+        catch (e) { toast('This browser blocked remembering your sign-in.'); }
+      }
       data = res; signinMessage('');
       $('signin').hidden = true; $('dash').hidden = false; $('who').hidden = false;
       $('who-email').textContent = res.admin;
@@ -65,7 +84,9 @@
       render();
       if (view === 'seating' && !quiet) seating.open();
       if (quiet) toast('Updated');
-    }).catch(function () { signinMessage('Couldn’t reach the RSVP service. Check your connection.'); });
+    }).catch(function () {
+      if (attempt === authGeneration) signinMessage('Couldn’t reach the RSVP service. Check your connection.');
+    });
   }
 
   function setupGoogle() {
@@ -78,7 +99,7 @@
     s.onload = function () {
       google.accounts.id.initialize({
         client_id: CFG.googleClientId,
-        callback: function (r) { fetchData(r.credential); },
+        callback: function (r) { fetchData(r.credential, false, $('remember-signin').checked); },
         auto_select: true,
         use_fedcm_for_prompt: true
       });
@@ -91,8 +112,26 @@
     document.head.appendChild(s);
   }
 
-  function signOut() {
-    try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+  async function signOut() {
+    if (signingOut) return;
+    var current = token();
+    signingOut = true;
+    authGeneration++;
+    $('signout').disabled = true;
+    try {
+      if (current.startsWith('wa_')) {
+        var result = await API.adminSignOut(current);
+        if (!result.ok) throw new Error('Sign-out failed');
+      }
+    } catch (e) {
+      toast('Couldn’t end the remembered session. Try signing out again.');
+      return;
+    } finally {
+      signingOut = false;
+      $('signout').disabled = false;
+    }
+    clearSession(current);
+    $('remember-signin').checked = false;
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     data = null; showSignin(); signinMessage('Signed out.');
   }
@@ -359,7 +398,7 @@
   /* ---------------- activity & history ---------------- */
   function token() {
     if (API.isDemo) return 'demo';
-    try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+    return activeToken;
   }
 
   function showView(v) {
@@ -473,12 +512,15 @@
     document.querySelectorAll('.chip[data-filter]').forEach(function (c) { c.addEventListener('click', function () { setFilter(c.getAttribute('data-filter')); }); });
 
     if (API.isDemo) {
+      $('remember-signin').parentElement.hidden = true;
       $('signin-help').textContent = 'Demo mode: sample data, no Google account needed. Add your Apps Script URL and Google client ID in config.js to go live.';
       var b = $('demo-signin'); b.hidden = false;
       b.addEventListener('click', function () { fetchData('demo'); });
       return;
     }
-    var saved = ''; try { saved = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+    var saved = '';
+    try { saved = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+    try { if (!saved) saved = localStorage.getItem(REMEMBER_KEY) || ''; } catch (e) {}
     setupGoogle();
     if (saved) fetchData(saved);
   }
