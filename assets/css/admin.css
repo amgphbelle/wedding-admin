@@ -29,6 +29,8 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
   padding: 36px 28px; box-shadow: 0 20px 50px -35px rgba(126,16,32,.45); }
 .signin h1 { font-family: var(--serif); font-weight: 600; color: var(--burgundy); font-size: 34px; margin: 8px 0 18px; line-height: 1.1; }
 .gsi { display: flex; justify-content: center; margin: 18px 0 6px; min-height: 44px; }
+.remember-signin { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; }
+.remember-signin input { accent-color: var(--burgundy); }
 .msg { color: #A3242F; min-height: 1.2em; margin: 14px 0 0; }
 
 /* buttons */
