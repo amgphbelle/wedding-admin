@@ -3,6 +3,10 @@ window.createSeatingPlanner = function (api, token, el) {
   var byId = function (id) { return document.getElementById('seating-' + id); };
   var map = byId('map'), roster = byId('guests'), picker = byId('picker');
   var save = byId('save'), remove = byId('remove'), search = byId('search');
+  var scroll = map.parentElement, zoom = 1, landscape = false;
+  var zoomOut = byId('zoom-out'), zoomIn = byId('zoom-in'), fit = byId('fit');
+  var portraitButton = byId('portrait'), landscapeButton = byId('landscape');
+  var portraitWidth = 1122, portraitHeight = 1402;
   var guests = new Map(), seats = new Map(), assignments = {};
   var revision = '', selected = '', dragging = '', request = 0, loaded = false, busy = false, dirty = false;
   var tables = [
@@ -41,7 +45,8 @@ window.createSeatingPlanner = function (api, token, el) {
     return seat.startsWith('COUPLE-') === !!guests.get(id)?.couple;
   }
 
-  var drawing = map.querySelector('.seating-layout');
+  var svg = map.querySelector('.seating-layout');
+  var drawing = svg.querySelector('.seating-drawing');
   function draw(tag, attrs, label) {
     var element = document.createElementNS('http://www.w3.org/2000/svg', tag);
     Object.keys(attrs).forEach(function (key) { element.setAttribute(key, attrs[key]); });
@@ -87,15 +92,63 @@ window.createSeatingPlanner = function (api, token, el) {
           if (guest) assign(guest, id);
         }
       });
-      button.style.left = x / 1122 * 100 + '%';
-      button.style.top = y / 1402 * 100 + '%';
-      button.style.setProperty('--chair-angle', (couple ? 8 : table[4] ? 0 : i * 36) + 'deg');
+      var rotation = couple ? 8 : table[4] ? 0 : i * 36;
       map.appendChild(button);
       var option = el('option', { value: id, text: 'Seat ' + (i + 1) });
       options.appendChild(option);
-      seats.set(id, { button: button, label: label, option: option });
+      seats.set(id, { button: button, label: label, option: option, x: x, y: y, rotation: rotation });
     }
   });
+
+  function resizePlan() {
+    var width = landscape ? portraitHeight : portraitWidth;
+    var height = landscape ? portraitWidth : portraitHeight;
+    var availableWidth = scroll.getBoundingClientRect().width - 2;
+    var availableHeight = parseFloat(getComputedStyle(scroll).maxHeight) - 2;
+    if (availableWidth <= 0 || availableHeight <= 0) return;
+    var fittedWidth = Math.min(availableWidth, availableHeight * width / height);
+    map.style.width = Math.floor(fittedWidth * zoom) + 'px';
+  }
+
+  function orientPlan(next) {
+    landscape = next;
+    svg.setAttribute('viewBox', landscape ? '0 0 1402 1122' : '0 0 1122 1402');
+    drawing.setAttribute('transform', landscape ? 'translate(1402 0) rotate(90)' : '');
+    drawing.querySelectorAll('text').forEach(function (label) {
+      var center = label.getAttribute('x') + ' ' + label.getAttribute('y');
+      label.setAttribute('transform', landscape ? 'rotate(-90 ' + center + ')' : '');
+    });
+    map.style.setProperty('--chair-width', landscape ? (3.5 * portraitWidth / portraitHeight) + '%' : '3.5%');
+    seats.forEach(function (seat) {
+      var x = landscape ? (portraitHeight - seat.y) / portraitHeight : seat.x / portraitWidth;
+      var y = landscape ? seat.x / portraitWidth : seat.y / portraitHeight;
+      seat.button.style.left = x * 100 + '%';
+      seat.button.style.top = y * 100 + '%';
+      seat.button.style.setProperty('--chair-angle', (seat.rotation + (landscape ? 90 : 0)) + 'deg');
+    });
+    portraitButton.classList.toggle('is-on', !landscape);
+    landscapeButton.classList.toggle('is-on', landscape);
+    portraitButton.setAttribute('aria-pressed', String(!landscape));
+    landscapeButton.setAttribute('aria-pressed', String(landscape));
+    changeZoom(1);
+  }
+
+  function changeZoom(next) {
+    zoom = Math.min(4, Math.max(0.5, next));
+    resizePlan();
+    fit.setAttribute('aria-pressed', String(zoom === 1));
+    zoomOut.disabled = zoom <= 0.5;
+    zoomIn.disabled = zoom >= 4;
+  }
+
+  portraitButton.addEventListener('click', function () { orientPlan(false); });
+  landscapeButton.addEventListener('click', function () { orientPlan(true); });
+  zoomOut.addEventListener('click', function () { changeZoom(zoom / 1.25); });
+  zoomIn.addEventListener('click', function () { changeZoom(zoom * 1.25); });
+  fit.addEventListener('click', function () { changeZoom(1); });
+  orientPlan(window.matchMedia('(min-width: 900px)').matches);
+  if (window.ResizeObserver) new ResizeObserver(resizePlan).observe(scroll.parentElement);
+  window.addEventListener('resize', resizePlan);
 
   function selectGuest(id) {
     if (busy) return;
@@ -191,6 +244,7 @@ window.createSeatingPlanner = function (api, token, el) {
       dirty = false;
       loaded = true;
       byId('editor').hidden = false;
+      resizePlan();
       status(plan ? 'Seating plan saved.' : '');
     }).catch(function () {
       if (attempt === request) status(plan ? 'Couldn’t confirm the save. Your draft is still here.' : 'Couldn’t load the seating plan. Try Refresh.');
