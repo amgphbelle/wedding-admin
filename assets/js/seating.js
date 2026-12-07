@@ -3,7 +3,9 @@ window.createSeatingPlanner = function (api, token, el) {
   var byId = function (id) { return document.getElementById('seating-' + id); };
   var map = byId('map'), roster = byId('guests'), picker = byId('picker');
   var save = byId('save'), remove = byId('remove'), search = byId('search');
+  var unseatedTab = byId('unseated'), seatedTab = byId('seated'), showSeated = false;
   var scroll = map.parentElement, zoom = 1, landscape = false;
+  var pan = null;
   var zoomOut = byId('zoom-out'), zoomIn = byId('zoom-in'), fit = byId('fit');
   var portraitButton = byId('portrait'), landscapeButton = byId('landscape');
   var portraitWidth = 1122, portraitHeight = 1402;
@@ -108,6 +110,7 @@ window.createSeatingPlanner = function (api, token, el) {
     if (availableWidth <= 0 || availableHeight <= 0) return;
     var fittedWidth = Math.min(availableWidth, availableHeight * width / height);
     map.style.width = Math.floor(fittedWidth * zoom) + 'px';
+    scroll.classList.toggle('can-pan', scroll.scrollWidth > scroll.clientWidth || scroll.scrollHeight > scroll.clientHeight);
   }
 
   function orientPlan(next) {
@@ -150,6 +153,25 @@ window.createSeatingPlanner = function (api, token, el) {
   if (window.ResizeObserver) new ResizeObserver(resizePlan).observe(scroll.parentElement);
   window.addEventListener('resize', resizePlan);
 
+  scroll.addEventListener('pointerdown', function (event) {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !scroll.classList.contains('can-pan') ||
+        !map.contains(event.target) || event.target.closest('.seating-chair')) return;
+    event.preventDefault();
+    pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: scroll.scrollLeft, top: scroll.scrollTop };
+    scroll.setPointerCapture(event.pointerId);
+    scroll.classList.add('is-panning');
+  });
+  scroll.addEventListener('pointermove', function (event) {
+    if (!pan || event.pointerId !== pan.id) return;
+    scroll.scrollLeft = pan.left + pan.x - event.clientX;
+    scroll.scrollTop = pan.top + pan.y - event.clientY;
+  });
+  scroll.addEventListener('lostpointercapture', function (event) {
+    if (!pan || event.pointerId !== pan.id) return;
+    pan = null;
+    scroll.classList.remove('is-panning');
+  });
+
   function selectGuest(id) {
     if (busy) return;
     selected = id;
@@ -164,11 +186,10 @@ window.createSeatingPlanner = function (api, token, el) {
     var focused = document.activeElement && document.activeElement.dataset.guest;
     var query = search.value.trim().toLowerCase();
     var list = Array.from(guests.values()).filter(function (guest) {
-      return (guest.name + ' ' + guest.party).toLowerCase().includes(query);
-    });
-    list.sort(function (a, b) {
-      return Number(!!seatOf(a.id)) - Number(!!seatOf(b.id)) || a.name.localeCompare(b.name);
-    });
+      var seat = seatOf(guest.id);
+      if (Boolean(seat) !== showSeated) return false;
+      return [guest.name, guest.party, seat ? seats.get(seat).label : ''].join(' ').toLowerCase().includes(query);
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     roster.replaceChildren();
     list.forEach(function (guest) {
       var seat = seatOf(guest.id);
@@ -186,13 +207,27 @@ window.createSeatingPlanner = function (api, token, el) {
         ondragend: function () { dragging = ''; }
       }, [
         el('strong', { text: guest.name }),
-        el('span', { text: guest.party + ' · ' + (seat ? seats.get(seat).label : 'Unassigned') })
+        el('span', { text: guest.party + (seat ? ' · ' + seats.get(seat).label : '') })
       ]);
       roster.appendChild(button);
       if (focused === guest.id) button.focus({ preventScroll: true });
     });
-    if (!list.length) roster.appendChild(el('p', { class: 'meta', text: query ? 'No matching guests.' : 'No confirmed guests yet.' }));
+    if (!list.length) roster.appendChild(el('p', { class: 'meta', text: query ? 'No matching guests.' :
+      showSeated ? 'No guests are seated yet.' : guests.size ? 'Everyone has a seat.' : 'No confirmed guests yet.' }));
+    if (focused && !list.some(function (guest) { return guest.id === focused; })) {
+      (showSeated ? seatedTab : unseatedTab).focus({ preventScroll: true });
+    }
   }
+
+  function setRosterView(seated) {
+    showSeated = seated;
+    renderRoster();
+    roster.scrollTop = 0;
+    renderControls();
+  }
+
+  unseatedTab.addEventListener('click', function () { setRosterView(false); });
+  seatedTab.addEventListener('click', function () { setRosterView(true); });
 
   function renderControls() {
     seats.forEach(function (seat, id) {
@@ -212,7 +247,17 @@ window.createSeatingPlanner = function (api, token, el) {
     remove.disabled = busy || !selected || !seatOf(selected);
     save.disabled = busy || !dirty;
     var assigned = Object.keys(assignments).length;
-    byId('count').textContent = assigned + ' seated · ' + (guests.size - assigned) + ' unassigned · ' + (seats.size - assigned) + ' open seats';
+    unseatedTab.querySelector('span').textContent = guests.size - assigned;
+    seatedTab.querySelector('span').textContent = assigned;
+    unseatedTab.classList.toggle('is-on', !showSeated);
+    seatedTab.classList.toggle('is-on', showSeated);
+    unseatedTab.setAttribute('aria-pressed', String(!showSeated));
+    seatedTab.setAttribute('aria-pressed', String(showSeated));
+    search.placeholder = showSeated ? 'Search seated guests' : 'Search unseated guests';
+    var selection = byId('selection'), guest = guests.get(selected);
+    selection.hidden = !guest;
+    selection.textContent = guest ? 'Selected: ' + guest.name : '';
+    byId('count').textContent = (guests.size - assigned) + ' unseated · ' + assigned + ' seated · ' + (seats.size - assigned) + ' open seats';
   }
 
   function render() { renderControls(); renderRoster(); }
@@ -285,6 +330,7 @@ window.createSeatingPlanner = function (api, token, el) {
       guests.clear();
       assignments = {};
       selected = dragging = revision = search.value = '';
+      showSeated = false;
       loaded = busy = dirty = false;
       byId('editor').hidden = true;
       status('');
