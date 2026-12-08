@@ -325,8 +325,8 @@ window.createSeatingPlanner = function (api, token, el) {
       if (/^[=+\-@]/.test(value)) value = "'" + value;
       return '"' + value.replace(/"/g, '""') + '"';
     }
-    var csv = ['Guest Name,Table'].concat(rows.map(function (row) {
-      return [csvCell(row.name), csvCell(row.table)].join(',');
+    var csv = ['No.,Guest Name,Table'].concat(rows.map(function (row, index) {
+      return [index + 1, csvCell(row.name), csvCell(row.table)].join(',');
     })).join('\r\n');
     var url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
     var link = el('a', { href: url, download: 'registration-list.csv' });
