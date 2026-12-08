@@ -7,6 +7,7 @@ window.createSeatingPlanner = function (api, token, el) {
   var unseatedTab = byId('unseated'), seatedTab = byId('seated'), showSeated = false;
   var scroll = map.parentElement, zoom = 1, landscape = false;
   var pan = null;
+  var seatTap = null;
   var zoomOut = byId('zoom-out'), zoomIn = byId('zoom-in'), fit = byId('fit');
   var portraitButton = byId('portrait'), landscapeButton = byId('landscape');
   var portraitWidth = 1122, portraitHeight = 1402;
@@ -48,6 +49,21 @@ window.createSeatingPlanner = function (api, token, el) {
     return seat.startsWith('COUPLE-') === !!guests.get(id)?.couple;
   }
 
+  function swap(id, target) {
+    var source = seatOf(id), other = assignments[target];
+    if (busy || !source || !other || source === target) return;
+    if (!canSit(id, target) || !canSit(other, source)) {
+      status('The two chairs at the couple’s table are reserved for the couple.');
+      return;
+    }
+    assignments[source] = other;
+    assignments[target] = id;
+    selected = id;
+    dirty = true;
+    status(guests.get(id).name + ' and ' + guests.get(other).name + ' swapped seats. Save to share this change.');
+    render();
+  }
+
   var svg = map.querySelector('.seating-layout');
   var drawing = svg.querySelector('.seating-drawing');
   function draw(tag, attrs, label) {
@@ -80,19 +96,40 @@ window.createSeatingPlanner = function (api, token, el) {
       var label = table[1] + ', seat ' + (i + 1);
       var button = el('button', {
         type: 'button', class: 'seating-chair',
-        onclick: function () {
-          if (selected) assign(selected, id);
-          else if (assignments[id]) selectGuest(assignments[id]);
+        onclick: function (event) {
+          var previousTap = seatTap;
+          seatTap = null;
+          if (assignments[id]) {
+            var now = performance.now();
+            if (event.detail > 0 && previousTap && previousTap.seat === id && now - previousTap.time <= 500) {
+              swap(previousTap.selected, id);
+              return;
+            }
+            var previousGuest = selected;
+            selectGuest(assignments[id]);
+            if (event.detail > 0) seatTap = { seat: id, time: now, selected: previousGuest };
+          } else if (selected) assign(selected, id);
           else status('Select a confirmed guest first.');
         },
+        ondragstart: function (event) {
+          if (busy || !assignments[id]) { event.preventDefault(); return; }
+          dragging = assignments[id];
+          event.dataTransfer.setData('application/x-wedding-guest', 'guest');
+          event.dataTransfer.effectAllowed = 'move';
+          selectGuest(dragging);
+        },
+        ondragend: function () { dragging = ''; },
         ondragover: function (e) {
-          if (dragging && !busy && !assignments[id] && canSit(dragging, id)) e.preventDefault();
+          var other = assignments[id], source = seatOf(dragging);
+          if (dragging && !busy && canSit(dragging, id) &&
+              (!other || (source && source !== id && canSit(other, source)))) e.preventDefault();
         },
         ondrop: function (e) {
           e.preventDefault();
           var guest = dragging;
           dragging = '';
-          if (guest) assign(guest, id);
+          if (guest && assignments[id]) swap(guest, id);
+          else if (guest) assign(guest, id);
         }
       });
       var rotation = couple ? 8 : table[4] ? 0 : i * 36;
@@ -175,6 +212,7 @@ window.createSeatingPlanner = function (api, token, el) {
 
   function selectGuest(id) {
     if (busy) return;
+    seatTap = null;
     selected = id;
     status(guests.get(id).name + ' selected. Choose an open seat.');
     renderControls();
@@ -240,6 +278,7 @@ window.createSeatingPlanner = function (api, token, el) {
         return name.charAt(0).toUpperCase();
       }).join('') : '';
       seat.button.classList.toggle('is-occupied', !!guest);
+      seat.button.draggable = !!guest;
       seat.button.classList.toggle('is-selected', !!guest && guest.id === selected);
       seat.button.disabled = busy;
       seat.option.disabled = !!guest || !canSit(selected, id);
@@ -361,6 +400,7 @@ window.createSeatingPlanner = function (api, token, el) {
     },
     reset: function () {
       request++;
+      seatTap = null;
       guests.clear();
       assignments = {};
       selected = dragging = revision = search.value = '';
