@@ -155,6 +155,7 @@
     if (data.generated) $('meta').append(' · Updated ' + fmtDate(data.generated));
     var stats = $('stats'); stats.innerHTML = '';
     var categories = data.inviteCategories;
+    var ageGroups = data.attendingAgeGroups;
     var planning = $('seat-planning');
     planning.hidden = !categories;
     if (categories) {
@@ -174,7 +175,9 @@
         el('span', { class: 'stat-label', text: x[0] }),
         el('span', { class: 'stat-num', text: String(x[1]) }),
         el('span', { class: 'stat-unit', text: x[2] }),
-        categories ? el('span', { class: 'stat-unit', text: categories.regular[x[4]] + ' regular · ' + categories.courtesy[x[4]] + ' courtesy' }) : null
+        categories ? el('span', { class: 'stat-unit', text: categories.regular[x[4]] + ' regular · ' + categories.courtesy[x[4]] + ' courtesy' }) : null,
+        x[3] === 'yes' && ageGroups ? el('span', { class: 'stat-unit', text:
+          ageGroups.adult + ' adults · ' + ageGroups.kid + ' kids · ' + ageGroups.toddler + ' toddlers' }) : null
       ]));
     });
     var pct = s.invitations ? Math.round(100 * s.responded / s.invitations) : 0;
