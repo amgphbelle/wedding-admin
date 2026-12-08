@@ -154,11 +154,18 @@
     $('meta').replaceChildren('Default RSVP deadline: ', el('strong', { text: data.deadlineText || '—' }));
     if (data.generated) $('meta').append(' · Updated ' + fmtDate(data.generated));
     var stats = $('stats'); stats.innerHTML = '';
+    var categories = data.inviteCategories;
+    var planning = $('seat-planning');
+    planning.hidden = !categories;
+    if (categories) {
+      planning.textContent = (s.attending + categories.regular.awaiting) + ' seats to plan for · ' +
+        s.attending + ' confirmed across both categories + ' + categories.regular.awaiting + ' regular guests awaiting reply';
+    }
     [
-      ['Attending', s.attending, 'people', 'yes'],
-      ['Declined', s.declined, 'people', 'no'],
-      ['Awaiting reply', s.awaiting, 'people', 'wait'],
-      ['Replied', s.responded + ' / ' + s.invitations, 'invitations', 'all']
+      ['Attending', s.attending, 'people', 'yes', 'attending'],
+      ['Declined', s.declined, 'people', 'no', 'declined'],
+      ['Awaiting reply', s.awaiting, 'people', 'wait', 'awaiting'],
+      ['Replied', s.responded + ' / ' + s.invitations, 'invitations', 'all', 'responded']
     ].forEach(function (x) {
       stats.appendChild(el('button', { type: 'button', class: 'stat stat-' + x[3], onclick: function () {
         setLayout(x[3] === 'all' ? 'cards' : 'list');
@@ -166,7 +173,8 @@
       } }, [
         el('span', { class: 'stat-label', text: x[0] }),
         el('span', { class: 'stat-num', text: String(x[1]) }),
-        el('span', { class: 'stat-unit', text: x[2] })
+        el('span', { class: 'stat-unit', text: x[2] }),
+        categories ? el('span', { class: 'stat-unit', text: categories.regular[x[4]] + ' regular · ' + categories.courtesy[x[4]] + ' courtesy' }) : null
       ]));
     });
     var pct = s.invitations ? Math.round(100 * s.responded / s.invitations) : 0;
@@ -178,12 +186,14 @@
   function renderList() {
     if (!data) return;
     var q = query.toLowerCase();
+    var category = $('invite-category').value;
     var items = data.invitations.slice().sort(function (a, b) {
       var ua = a.response && a.response.updated ? Date.parse(a.response.updated) : 0;
       var ub = b.response && b.response.updated ? Date.parse(b.response.updated) : 0;
       if (ua !== ub) return ub - ua;
       return a.party.localeCompare(b.party);
     }).filter(function (inv) {
+      if (category !== 'all' && category !== (inv.category || 'regular')) return false;
       if (filter === 'yes' && !countOf(inv, 'yes')) return false;      // anyone attending (incl. split invitations)
       if (filter === 'no' && !countOf(inv, 'no')) return false;        // anyone declining (incl. split invitations)
       if (filter === 'wait' && !isAwaitingReply(inv)) return false;
@@ -296,7 +306,8 @@
       : inv.deadlineInvalid ? 'Invalid deadline' : inv.closed ? 'Closed · No reply' : 'Awaiting reply';
     return el('article', { class: 'inv inv-' + st + (inv.active ? '' : ' inv-off') }, [
       el('div', { class: 'inv-head' }, [
-        el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code })]),
+        el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code }),
+          inv.category === 'courtesy' ? el('span', { class: 'stat-unit', text: ' · Courtesy invite' }) : null]),
         el('span', { class: 'pill pill-' + (inv.active ? st : 'off'), text: label })
       ]),
       el('p', { class: 'inv-deadline', text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
@@ -506,6 +517,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('history').hidden) closeHistory(); });
     $('csv').addEventListener('click', csv);
     $('search').addEventListener('input', function (e) { query = e.target.value.trim(); renderList(); });
+    $('invite-category').addEventListener('change', renderList);
     document.querySelectorAll('[data-layout]').forEach(function (button) {
       button.addEventListener('click', function () { setLayout(button.dataset.layout); renderList(); });
     });
