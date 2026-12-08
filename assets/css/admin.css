@@ -138,6 +138,7 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 6px; }
 .toolbar input { flex: 1 1 280px; min-width: 0; font: inherit; padding: 10px 14px; border: 1px solid var(--frame); border-radius: 8px; background: var(--card); }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.invite-category { max-width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--frame); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
 .layout-toggle { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--frame); border-radius: 10px; background: var(--card); }
 .layout-toggle .chip { min-height: 40px; border-color: transparent; }
 .chip { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--frame); background: var(--card); color: var(--burgundy-deep); cursor: pointer; }
