@@ -318,7 +318,7 @@ window.createSeatingPlanner = function (api, token, el) {
       else if (given.toLowerCase().endsWith(' ' + lastName.toLowerCase())) given = given.slice(0, -lastName.length).trim();
       var display = lastName + (given ? ', ' + given : '') + (suffix ? ' ' + suffix : '');
       var seat = seats.get(seatOf(guest.id));
-      rows.push({ lastName: lastName, name: display, table: seat ? seat.table : 'Unassigned' });
+      rows.push({ lastName: lastName, name: display, table: seat ? seat.table : '' });
     });
     rows.sort(function (a, b) { return a.lastName.localeCompare(b.lastName) || a.name.localeCompare(b.name); });
     function csvCell(value) {
