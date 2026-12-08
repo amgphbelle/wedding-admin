@@ -3,6 +3,7 @@ window.createSeatingPlanner = function (api, token, el) {
   var byId = function (id) { return document.getElementById('seating-' + id); };
   var map = byId('map'), roster = byId('guests'), picker = byId('picker');
   var save = byId('save'), remove = byId('remove'), search = byId('search');
+  var exportButton = byId('export');
   var unseatedTab = byId('unseated'), seatedTab = byId('seated'), showSeated = false;
   var scroll = map.parentElement, zoom = 1, landscape = false;
   var pan = null;
@@ -98,7 +99,7 @@ window.createSeatingPlanner = function (api, token, el) {
       map.appendChild(button);
       var option = el('option', { value: id, text: 'Seat ' + (i + 1) });
       options.appendChild(option);
-      seats.set(id, { button: button, label: label, option: option, x: x, y: y, rotation: rotation });
+      seats.set(id, { button: button, label: label, table: table[1], option: option, x: x, y: y, rotation: rotation });
     }
   });
 
@@ -246,6 +247,8 @@ window.createSeatingPlanner = function (api, token, el) {
     picker.disabled = busy || !selected;
     remove.disabled = busy || !selected || !seatOf(selected);
     save.disabled = busy || !dirty;
+    exportButton.disabled = busy || !loaded || dirty;
+    exportButton.title = dirty ? 'Save the seating plan before exporting' : '';
     var assigned = Object.keys(assignments).length;
     unseatedTab.querySelector('span').textContent = guests.size - assigned;
     seatedTab.querySelector('span').textContent = assigned;
@@ -301,6 +304,37 @@ window.createSeatingPlanner = function (api, token, el) {
   }
 
   save.addEventListener('click', function () { if (dirty) sync({ revision: revision, assignments: assignments }); });
+  exportButton.addEventListener('click', function () {
+    if (!loaded || busy || dirty) return;
+    var rows = [];
+    guests.forEach(function (guest) {
+      if (guest.couple) return;
+      var fullName = guest.name.trim().replace(/\s+/g, ' ');
+      var parts = fullName.split(' ');
+      var suffix = parts.length > 2 && /^(?:jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts[parts.length - 1]) ? parts.pop() : '';
+      var lastName = guest.lastName ? guest.lastName.trim().replace(/\s+/g, ' ') : parts[parts.length - 1];
+      var given = parts.join(' ');
+      if (given.toLowerCase() === lastName.toLowerCase()) given = '';
+      else if (given.toLowerCase().endsWith(' ' + lastName.toLowerCase())) given = given.slice(0, -lastName.length).trim();
+      var display = lastName + (given ? ', ' + given : '') + (suffix ? ' ' + suffix : '');
+      var seat = seats.get(seatOf(guest.id));
+      rows.push({ lastName: lastName, name: display, table: seat ? seat.table : 'Unassigned' });
+    });
+    rows.sort(function (a, b) { return a.lastName.localeCompare(b.lastName) || a.name.localeCompare(b.name); });
+    function csvCell(value) {
+      if (/^[=+\-@]/.test(value)) value = "'" + value;
+      return '"' + value.replace(/"/g, '""') + '"';
+    }
+    var csv = ['Guest Name,Table'].concat(rows.map(function (row) {
+      return [csvCell(row.name), csvCell(row.table)].join(',');
+    })).join('\r\n');
+    var url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    var link = el('a', { href: url, download: 'registration-list.csv' });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
   search.addEventListener('input', renderRoster);
   picker.addEventListener('change', function () {
     if (picker.value) assign(selected, picker.value);
