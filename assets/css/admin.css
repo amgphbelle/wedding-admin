@@ -78,6 +78,7 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .seating-chair { position: absolute; display: grid; place-items: center; width: var(--chair-width, 3.5%); aspect-ratio: 1; padding: 0; transform: translate(-50%, -50%); border: 0; background: transparent; font: 600 clamp(6px, 1.3cqw, 11px) var(--ui); color: #fff; cursor: pointer; }
 .seating-chair::before { content: ''; position: absolute; inset: 16%; z-index: -1; transform: rotate(var(--chair-angle)); border: 1px solid var(--burgundy); background: var(--card); border-radius: 3px; pointer-events: none; }
 .seating-chair:hover::before, .seating-chair:focus-visible::before { border-color: var(--burgundy); background: var(--pearl); }
+.seating-chair.is-occupied { cursor: grab; touch-action: manipulation; }
 .seating-chair.is-occupied::before { border-color: var(--burgundy); background: var(--burgundy); }
 .seating-chair.is-selected::before { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
 @media (max-width: 700px) {
