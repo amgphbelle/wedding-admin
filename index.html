@@ -48,6 +48,7 @@
       <div id="view-responses">
 
       <div class="stats" id="stats"></div>
+      <p class="meta" id="seat-planning" hidden></p>
       <div class="completion">
         <span>RSVP completion</span>
         <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
@@ -56,6 +57,11 @@
 
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search names, codes, messages…" aria-label="Search">
+        <select id="invite-category" class="invite-category" aria-label="Invitation category">
+          <option value="all">All categories</option>
+          <option value="regular">Regular invites</option>
+          <option value="courtesy">Courtesy invites</option>
+        </select>
         <div class="layout-toggle" role="group" aria-label="Response layout">
           <button type="button" class="chip is-on" data-layout="cards" aria-pressed="true">Cards</button>
           <button type="button" class="chip" data-layout="list" aria-pressed="false">List</button>
