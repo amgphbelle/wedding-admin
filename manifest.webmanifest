@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Wedding RSVP Admin",
+  "short_name": "RSVP Admin",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#F5F0F0",
+  "background_color": "#F5F0F0",
+  "icons": [{ "src": "assets/img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}

@@ -6,6 +6,7 @@
   <title>RSVP Dashboard</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#F5F0F0">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,6 +35,8 @@
       <div class="dash-head">
         <h1>RSVP Dashboard</h1>
         <div class="head-actions">
+          <button type="button" class="btn btn-ghost" id="enable-push" hidden>Enable push notifications</button>
+          <button type="button" class="btn btn-ghost" id="disable-push" hidden>Disable push notifications</button>
           <button type="button" class="btn btn-ghost" id="refresh">Refresh</button>
           <button type="button" class="btn" id="csv">Download CSV</button>
         </div>
