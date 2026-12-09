@@ -67,7 +67,7 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .seating-legend span + span::before { background: var(--burgundy); }
 .seating button:disabled { opacity: .55; cursor: default; }
 .seating-map-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.seating-scroll { overflow: auto; max-height: 65vh; border: 1px solid var(--line); background: #fff; }
+.seating-scroll { overflow: auto; max-height: 65vh; border: 1px solid var(--line); background: #fff; touch-action: pan-x pan-y; }
 .seating-scroll.can-pan .seating-layout { cursor: grab; user-select: none; }
 .seating-scroll.is-panning, .seating-scroll.is-panning * { cursor: grabbing; }
 .seating-map { position: relative; margin-inline: auto; container-type: inline-size; }
