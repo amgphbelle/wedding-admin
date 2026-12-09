@@ -51,16 +51,18 @@ window.createSeatingPlanner = function (api, token, el) {
 
   function swap(id, target) {
     var source = seatOf(id), other = assignments[target];
-    if (busy || !source || !other || source === target) return;
-    if (!canSit(id, target) || !canSit(other, source)) {
+    if (busy || !guests.has(id) || !other || source === target) return;
+    if (!canSit(id, target) || (source && !canSit(other, source))) {
       status('The two chairs at the couple’s table are reserved for the couple.');
       return;
     }
-    assignments[source] = other;
+    if (source) assignments[source] = other;
     assignments[target] = id;
     selected = id;
     dirty = true;
-    status(guests.get(id).name + ' and ' + guests.get(other).name + ' swapped seats. Save to share this change.');
+    var guestName = guests.get(id).name, otherName = guests.get(other).name;
+    status((source ? guestName + ' and ' + otherName + ' swapped seats.' :
+      guestName + ' took the seat. ' + otherName + ' is now unseated.') + ' Save to share this change.');
     render();
   }
 
@@ -122,7 +124,7 @@ window.createSeatingPlanner = function (api, token, el) {
         ondragover: function (e) {
           var other = assignments[id], source = seatOf(dragging);
           if (dragging && !busy && canSit(dragging, id) &&
-              (!other || (source && source !== id && canSit(other, source)))) e.preventDefault();
+              (!other || !source || (source !== id && canSit(other, source)))) e.preventDefault();
         },
         ondrop: function (e) {
           e.preventDefault();
