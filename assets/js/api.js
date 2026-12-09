@@ -22,6 +22,9 @@
     rsvp: function (payload) { payload.action = 'rsvp'; return post(payload); },
     admin: function (token, remember) { return post({ action: 'admin', token: token, remember: remember === true }); },
     adminSignOut: function (token) { return post({ action: 'adminSignOut', token: token }); },
+    adminPush: function (token, subscriptionId, enabled) {
+      return post({ action: 'adminPush', token: token, subscriptionId: subscriptionId, enabled: enabled });
+    },
     renameGuest: function (token, code, oldName, newName) {
       return post({ action: 'renameGuest', token: token, code: code, oldName: oldName, newName: newName });
     },

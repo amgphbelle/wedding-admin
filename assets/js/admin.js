@@ -10,6 +10,7 @@
   var guestSort = 'name', guestSortDirection = 1;
   var activity = null, feedFilter = 'all', feedQuery = '', view = 'responses';
   var seating;
+  var pushSdk, pushLoading = false;
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -82,11 +83,66 @@
       $('who-email').textContent = res.admin;
       setNames(res.couple && res.couple.full);
       render();
+      setupPush(res.pushAppId);
       if (view === 'seating' && !quiet) seating.open();
       if (quiet) toast('Updated');
     }).catch(function () {
       if (attempt === authGeneration) signinMessage('Couldn’t reach the RSVP service. Check your connection.');
     });
+  }
+
+  function setupPush(appId) {
+    $('enable-push').hidden = $('disable-push').hidden = !appId;
+    if (!appId) return;
+    $('enable-push').disabled = $('disable-push').disabled = !pushSdk;
+    if (pushLoading || pushSdk) return;
+    pushLoading = true;
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (sdk) {
+      try {
+        await sdk.init({ appId: appId, welcomeNotification: { disable: true }, notifyButton: { enable: false } });
+        if (!sdk.Notifications.isPushSupported()) {
+          $('enable-push').hidden = $('disable-push').hidden = true;
+          return;
+        }
+        pushSdk = sdk;
+        $('enable-push').disabled = $('disable-push').disabled = false;
+      } catch (error) {
+        toast('Push setup failed. Check the OneSignal configuration.');
+      }
+    });
+    var script = el('script', { src: 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js' });
+    script.onerror = function () { toast('Couldn’t load push notifications. Reload to try again.'); };
+    document.head.appendChild(script);
+  }
+
+  async function changePush(enabled) {
+    if (!pushSdk || !token()) return;
+    var adminToken = token(), subscription = pushSdk.User.PushSubscription;
+    $('enable-push').disabled = $('disable-push').disabled = true;
+    try {
+      if (enabled) {
+        await subscription.optIn();
+        for (var attempt = 0; attempt < 20 && !subscription.id; attempt++) {
+          await new Promise(function (resolve) { setTimeout(resolve, 250); });
+        }
+        if (!subscription.optedIn || !subscription.id) {
+          toast('Allow notifications in your device settings, then try again.');
+          return;
+        }
+      }
+      if (token() !== adminToken) return;
+      if (subscription.id) {
+        var result = await API.adminPush(adminToken, subscription.id, enabled);
+        if (!result.ok) throw new Error('Push registration failed.');
+      }
+      if (!enabled) await subscription.optOut();
+      toast(enabled ? 'Push notifications enabled on this device.' : 'Push notifications disabled on this device.');
+    } catch (error) {
+      toast('Couldn’t update push notifications. Check your sign-in and try again.');
+    } finally {
+      $('enable-push').disabled = $('disable-push').disabled = false;
+    }
   }
 
   function setupGoogle() {
@@ -499,6 +555,8 @@
 
   /* ---------------- start ---------------- */
   function init() {
+    $('enable-push').addEventListener('click', function () { changePush(true); });
+    $('disable-push').addEventListener('click', function () { changePush(false); });
     seating = window.createSeatingPlanner(API, token, el);
     $('signout').addEventListener('click', signOut);
     $('refresh').addEventListener('click', function () {
