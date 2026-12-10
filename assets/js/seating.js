@@ -335,7 +335,10 @@ window.createSeatingPlanner = function (api, token, el) {
     search.placeholder = showSeated ? 'Search seated guests' : 'Search unseated guests';
     var selection = byId('selection'), guest = guests.get(selected);
     selection.hidden = !guest;
-    selection.textContent = guest ? 'Selected: ' + guest.name : '';
+    var selectedSeat = guest && seats.get(seatOf(selected));
+    selection.textContent = guest ? 'Selected: ' + guest.name +
+      (selectedSeat ? ' · ' + selectedSeat.label : '') +
+      (guest.party && guest.party !== guest.name ? ' · ' + guest.party : '') : '';
     byId('count').textContent = (guests.size - assigned) + ' unseated · ' + assigned + ' seated · ' + (seats.size - assigned) + ' open seats';
   }
 
