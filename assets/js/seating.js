@@ -15,6 +15,9 @@ window.createSeatingPlanner = function (api, token, el) {
   var guests = new Map(), seats = new Map(), assignments = {};
   var revision = '', selected = '', dragging = '', request = 0, loaded = false, busy = false, dirty = false;
   var saveTimer, saveFailed = false, conflicted = false, draftStored = false;
+  var saving = false, editVersion = 0;
+
+  function editingBlocked() { return (busy && !saving) || conflicted; }
   var tables = [
     ['VIP1', 'VIP 1', 365, 274, 78], ['VIP2', 'VIP 2', 717, 274, 77],
     ['VIP3', 'VIP 3', 719, 650], ['T1', 'Table 1', 131, 494], ['T2', 'Table 2', 359, 649],
@@ -28,7 +31,7 @@ window.createSeatingPlanner = function (api, token, el) {
     return Object.keys(assignments).find(function (seat) { return assignments[seat] === id; });
   }
   function assign(id, seat) {
-    if (busy || conflicted || !guests.has(id) || !seats.has(seat)) return;
+    if (editingBlocked() || !guests.has(id) || !seats.has(seat)) return;
     if (!canSit(id, seat)) {
       status('The two chairs at the couple’s table are reserved for the couple.');
       return;
@@ -53,7 +56,7 @@ window.createSeatingPlanner = function (api, token, el) {
 
   function swap(id, target) {
     var source = seatOf(id), other = assignments[target];
-    if (busy || conflicted || !guests.has(id) || !other || source === target) return;
+    if (editingBlocked() || !guests.has(id) || !other || source === target) return;
     if (!canSit(id, target) || (source && !canSit(other, source))) {
       status('The two chairs at the couple’s table are reserved for the couple.');
       return;
@@ -114,7 +117,7 @@ window.createSeatingPlanner = function (api, token, el) {
           else status('Select a confirmed guest first.');
         },
         ondragstart: function (event) {
-          if (busy || !assignments[id]) { event.preventDefault(); return; }
+          if (editingBlocked() || !assignments[id]) { event.preventDefault(); return; }
           dragging = assignments[id];
           event.dataTransfer.setData('application/x-wedding-guest', 'guest');
           event.dataTransfer.effectAllowed = 'move';
@@ -123,7 +126,7 @@ window.createSeatingPlanner = function (api, token, el) {
         ondragend: function () { dragging = ''; },
         ondragover: function (e) {
           var other = assignments[id], source = seatOf(dragging);
-          if (dragging && !busy && canSit(dragging, id) &&
+          if (dragging && !editingBlocked() && canSit(dragging, id) &&
               (!other || !source || (source !== id && canSit(other, source)))) e.preventDefault();
         },
         ondrop: function (e) {
@@ -247,10 +250,10 @@ window.createSeatingPlanner = function (api, token, el) {
   });
 
   function selectGuest(id) {
-    if (busy) return;
+    if (busy && !saving) return;
     seatTap = null;
     selected = id;
-    status(guests.get(id).name + ' selected. Choose an open seat.');
+    if (!dirty) status(guests.get(id).name + ' selected. Choose an open seat.');
     renderControls();
     roster.querySelectorAll('[data-guest]').forEach(function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.guest === selected));
@@ -270,10 +273,10 @@ window.createSeatingPlanner = function (api, token, el) {
       var seat = seatOf(guest.id);
       var button = el('button', {
         type: 'button', class: 'seating-guest', 'data-guest': guest.id, 'aria-pressed': String(guest.id === selected),
-        draggable: 'true', disabled: busy,
+        draggable: 'true', disabled: busy && !saving,
         onclick: function () { selectGuest(guest.id); },
         ondragstart: function (e) {
-          if (busy) { e.preventDefault(); return; }
+          if (editingBlocked()) { e.preventDefault(); return; }
           dragging = guest.id;
           e.dataTransfer.setData('application/x-wedding-guest', 'guest');
           e.dataTransfer.effectAllowed = 'move';
@@ -316,13 +319,13 @@ window.createSeatingPlanner = function (api, token, el) {
       seat.button.classList.toggle('is-occupied', !!guest);
       seat.button.draggable = !!guest;
       seat.button.classList.toggle('is-selected', !!guest && guest.id === selected);
-      seat.button.disabled = busy;
+      seat.button.disabled = busy && !saving;
       seat.option.disabled = !!guest || !canSit(selected, id);
     });
-    picker.disabled = busy || !selected;
-    remove.disabled = busy || !selected || !seatOf(selected);
-    save.disabled = busy || !dirty || conflicted;
-    save.textContent = saveFailed ? 'Retry save' : 'Save now';
+    picker.disabled = editingBlocked() || !selected;
+    remove.disabled = editingBlocked() || !selected || !seatOf(selected);
+    save.hidden = !saveFailed || !dirty || conflicted;
+    save.disabled = busy || save.hidden;
     exportButton.disabled = busy || !loaded || dirty;
     exportButton.title = dirty ? 'Save the seating plan before exporting' : '';
     var assigned = Object.keys(assignments).length;
@@ -346,26 +349,35 @@ window.createSeatingPlanner = function (api, token, el) {
   function draftKey() {
     return 'wedding-seating-draft:' + document.getElementById('who-email').textContent;
   }
-  function scheduleSave() {
-    clearTimeout(saveTimer);
+  function storeDraft() {
     var plan = { revision: revision, assignments: assignments };
     draftStored = false;
     try { localStorage.setItem(draftKey(), JSON.stringify(plan)); draftStored = true; } catch (e) {}
+  }
+  function scheduleSave() {
+    editVersion++;
+    clearTimeout(saveTimer);
+    storeDraft();
     saveFailed = false;
+    if (saving) return;
     status(draftStored ? 'Draft saved on this device. Autosave pending…' : 'Autosave pending…');
     saveTimer = setTimeout(saveNow, 750);
   }
   function saveNow() {
-    if (dirty && !conflicted) sync({ revision: revision, assignments: assignments });
+    if (dirty && !conflicted) sync({ revision: revision, assignments: { ...assignments } });
   }
   function sync(plan) {
     if (busy) return;
     clearTimeout(saveTimer);
     var key = draftKey();
     var restored = false;
+    var saveAgain = false;
+    var submittedVersion = editVersion;
     var attempt = ++request;
     busy = true;
-    render();
+    saving = !!plan;
+    if (saving) renderControls();
+    else render();
     status(plan ? 'Saving seating plan…' : 'Loading seating plan…');
     api.seating(token(), plan).then(function (res) {
       if (attempt !== request) return;
@@ -380,6 +392,12 @@ window.createSeatingPlanner = function (api, token, el) {
           token_expired: 'Your sign-in expired. Sign in again, then reload the plan.'
         };
         status(messages[res.error] || 'Couldn’t load or save the seating plan. Try again.');
+        return;
+      }
+      if (plan && editVersion !== submittedVersion) {
+        revision = res.revision;
+        storeDraft();
+        saveAgain = true;
         return;
       }
       guests = new Map(res.guests.map(function (guest) { return [guest.id, guest]; }));
@@ -422,8 +440,11 @@ window.createSeatingPlanner = function (api, token, el) {
     }).finally(function () {
       if (attempt !== request) return;
       busy = false;
-      render();
-      if (restored) scheduleSave();
+      saving = false;
+      if (dragging) renderControls();
+      else render();
+      if (saveAgain) saveNow();
+      else if (restored) scheduleSave();
     });
   }
 
@@ -466,7 +487,7 @@ window.createSeatingPlanner = function (api, token, el) {
   });
   remove.addEventListener('click', function () {
     var seat = seatOf(selected);
-    if (!seat || busy || conflicted) return;
+    if (!seat || editingBlocked()) return;
     delete assignments[seat];
     dirty = true;
     scheduleSave();
@@ -490,6 +511,7 @@ window.createSeatingPlanner = function (api, token, el) {
     },
     reset: function () {
       request++;
+      saving = false;
       clearTimeout(saveTimer);
       saveFailed = conflicted = draftStored = false;
       seatTap = null;
