@@ -175,7 +175,7 @@
 
   function setupPush(appId) {
     if (!appId) {
-      $('enable-push').hidden = $('disable-push').hidden = true;
+      $('push-switch').hidden = true;
       $('notification-push-status').textContent = 'Phone push notifications are unavailable.';
       return;
     }
@@ -187,12 +187,12 @@
       try {
         await sdk.init({ appId: appId, welcomeNotification: { disable: true }, notifyButton: { enable: false } });
         if (!sdk.Notifications.isPushSupported()) {
-          $('enable-push').hidden = $('disable-push').hidden = true;
+          $('push-switch').hidden = true;
           $('notification-push-status').textContent = 'Push notifications are unavailable on this device.';
           return;
         }
         pushSdk = sdk;
-        $('enable-push').hidden = $('disable-push').hidden = false;
+        $('push-switch').hidden = false;
         updatePushStatus();
       } catch (error) {
         $('notification-push-status').textContent = 'Push setup failed. Check the OneSignal configuration.';
@@ -204,7 +204,9 @@
   }
 
   function updatePushStatus() {
-    var subscribed = pushSdk.User.PushSubscription.optedIn;
+    var subscribed = !!pushSdk.User.PushSubscription.optedIn;
+    $('push-switch').setAttribute('aria-checked', String(subscribed));
+    $('push-switch-label').textContent = subscribed ? 'On' : 'Off';
     $('notification-push-status').textContent = subscribed ?
       'Push notifications are enabled on this device.' : 'Push notifications are disabled on this device.';
   }
@@ -212,7 +214,8 @@
   async function changePush(enabled) {
     if (!pushSdk || !token()) return;
     var adminToken = token(), subscription = pushSdk.User.PushSubscription;
-    $('enable-push').disabled = $('disable-push').disabled = true;
+    var toggle = $('push-switch');
+    toggle.disabled = true;
     try {
       if (enabled) {
         await subscription.optIn();
@@ -234,7 +237,7 @@
     } catch (error) {
       $('notification-push-status').textContent = 'Couldn’t update push notifications. Check your sign-in and try again.';
     } finally {
-      $('enable-push').disabled = $('disable-push').disabled = false;
+      toggle.disabled = false;
     }
   }
 
@@ -886,8 +889,9 @@
     $('notifications-retry').addEventListener('click', loadNotifications);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) loadNotifications(); });
     setInterval(function () { if (!document.hidden) loadNotifications(); }, 60000);
-    $('enable-push').addEventListener('click', function () { changePush(true); });
-    $('disable-push').addEventListener('click', function () { changePush(false); });
+    $('push-switch').addEventListener('click', function (event) {
+      changePush(event.currentTarget.getAttribute('aria-checked') !== 'true');
+    });
     seating = window.createSeatingPlanner(API, token, el);
     $('signout').addEventListener('click', signOut);
     $('refresh').addEventListener('click', function () {
