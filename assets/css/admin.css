@@ -226,6 +226,7 @@ blockquote { margin: 0; padding: 8px 12px; background: #FBF6F4; border-left: 2px
 .guest-category-status { display: block; color: var(--burgundy-deep); font-size: 13px; }
 .guest-category-status:not(:empty) { margin-top: 4px; }
 .guest-list-name { font-weight: 600; }
+.guest-table .guest-list-number { width: 1%; white-space: nowrap; text-align: end; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .category-guest-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -251,6 +252,10 @@ blockquote { margin: 0; padding: 8px 12px; background: #FBF6F4; border-left: 2px
   .guest-table td[data-label]::before { content: attr(data-label) ': '; }
   .guest-table .guest-category-cell::before { content: attr(data-label); display: block; margin-bottom: 4px; }
   .guest-list-status { grid-column: 2; grid-row: 1; max-width: 135px; }
+  #guest-list .guest-table thead tr, #guest-list .guest-table tbody tr { grid-template-columns: 3ch minmax(0, 1fr) auto; }
+  #guest-list .guest-list-number { width: auto; grid-column: 1; grid-row: 1; }
+  #guest-list th.guest-list-number { grid-row: 1 / span 2; }
+  #guest-list .guest-list-status { grid-column: 3; }
   .completion { grid-template-columns: 1fr auto; }
   .progress { grid-area: 2 / 1 / 3 / -1; }
   .feed-item { grid-template-columns: 58px 12px 1fr; gap: 8px; }
