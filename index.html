@@ -43,10 +43,11 @@
         <section class="settings-push" aria-labelledby="settings-push-title">
           <h3 id="settings-push-title">Push notifications on this device</h3>
           <p class="meta" id="notification-push-status" role="status"></p>
-          <div class="notification-actions">
-            <button type="button" class="btn btn-ghost" id="enable-push" hidden>Enable push notifications</button>
-            <button type="button" class="btn btn-ghost" id="disable-push" hidden>Disable push notifications</button>
-          </div>
+          <button type="button" class="push-switch" id="push-switch" role="switch" aria-checked="false"
+            aria-labelledby="settings-push-title" aria-describedby="notification-push-status" hidden>
+            <span class="push-switch-track" aria-hidden="true"></span>
+            <span id="push-switch-label" aria-hidden="true">Off</span>
+          </button>
         </section>
       </section>
       <div class="profile" id="profile">
