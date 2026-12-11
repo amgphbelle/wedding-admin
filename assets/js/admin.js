@@ -206,24 +206,48 @@
     return inv.active && !inv.response && !inv.closed && !inv.deadlineInvalid;
   }
 
-  function render() {
+  function responseGuests(inv) {
+    var categories = new Map();
+    inv.invited.forEach(function (name, index) {
+      if (!categories.has(name)) categories.set(name, []);
+      var category = (inv.invitedCategories || [])[index] || '';
+      categories.get(name).push(category.toLowerCase() === 'guests - courtesy' ? 'courtesy' : 'regular');
+    });
+    var guests = inv.response ? inv.response.guests : inv.invited.map(function (name) { return { name: name }; });
+    return guests.map(function (guest) {
+      var matches = categories.get(guest.name);
+      return { name: guest.name, attending: guest.attending, category: (matches && matches.shift()) || 'regular' };
+    });
+  }
+
+  function render(keepGuestRows) {
     var s = data.stats;
     $('meta').replaceChildren('Default RSVP deadline: ', el('strong', { text: data.deadlineText || '—' }));
     if (data.generated) $('meta').append(' · Updated ' + fmtDate(data.generated));
     var stats = $('stats'); stats.innerHTML = '';
-    var categories = data.inviteCategories;
+    var categories = {
+      regular: { attending: 0, declined: 0, awaiting: 0 },
+      courtesy: { attending: 0, declined: 0, awaiting: 0 }
+    };
+    data.invitations.forEach(function (inv) {
+      if (!inv.active) return;
+      responseGuests(inv).forEach(function (guest) {
+        var counts = categories[guest.category];
+        if (guest.attending === 'yes') counts.attending++;
+        else if (guest.attending === 'no') counts.declined++;
+        else if (isAwaitingReply(inv)) counts.awaiting++;
+      });
+    });
     var ageGroups = data.attendingAgeGroups;
     var planning = $('seat-planning');
-    planning.hidden = !categories;
-    if (categories) {
-      planning.textContent = (s.attending + categories.regular.awaiting) + ' seats to plan for · ' +
-        s.attending + ' confirmed across both categories + ' + categories.regular.awaiting + ' regular guests awaiting reply';
-    }
+    planning.hidden = false;
+    planning.textContent = (s.attending + categories.regular.awaiting) + ' seats to plan for · ' +
+      s.attending + ' confirmed across both categories + ' + categories.regular.awaiting + ' regular guests awaiting reply';
     [
       ['Attending', s.attending, 'people', 'yes', 'attending'],
       ['Declined', s.declined, 'people', 'no', 'declined'],
       ['Awaiting reply', s.awaiting, 'people', 'wait', 'awaiting'],
-      ['Replied', s.responded + ' / ' + s.invitations, 'invitations', 'all', 'responded']
+      ['Replied', s.responded + ' / ' + s.invitations, 'invitations', 'all']
     ].forEach(function (x) {
       stats.appendChild(el('button', { type: 'button', class: 'stat stat-' + x[3], onclick: function () {
         setLayout(x[3] === 'all' ? 'cards' : 'list');
@@ -232,7 +256,7 @@
         el('span', { class: 'stat-label', text: x[0] }),
         el('span', { class: 'stat-num', text: String(x[1]) }),
         el('span', { class: 'stat-unit', text: x[2] }),
-        categories ? el('span', { class: 'stat-unit', text: categories.regular[x[4]] + ' regular · ' + categories.courtesy[x[4]] + ' courtesy' }) : null,
+        x[4] ? el('span', { class: 'stat-unit', text: categories.regular[x[4]] + ' regular · ' + categories.courtesy[x[4]] + ' courtesy' }) : null,
         x[3] === 'yes' && ageGroups ? el('span', { class: 'stat-unit', text:
           ageGroups.adult + ' adults · ' + ageGroups.kid + ' kids · ' + ageGroups.toddler + ' toddlers' }) : null
       ]));
@@ -241,14 +265,14 @@
     $('progress-bar').style.width = pct + '%';
     $('progress-label').textContent = pct + '% (' + s.responded + ' of ' + s.invitations + ' replied)';
     renderList();
-    if (view === 'guests') renderGuestsByCategory();
+    if (view === 'guests' && !keepGuestRows) renderGuestsByCategory();
   }
 
   function renderGuestsByCategory() {
     var categories = new Map((data.guestCategories || []).map(function (name) {
-      return [name.toLowerCase(), { name: name, rows: [] }];
+      return [name.toLowerCase(), { name: name, filter: 'category:' + name.toLowerCase(), rows: [] }];
     }));
-    var uncategorized = { name: 'Uncategorized', rows: [] };
+    var uncategorized = { name: 'Uncategorized', filter: 'uncategorized', rows: [] };
     data.invitations.slice().sort(function (a, b) { return a.party.localeCompare(b.party); })
       .forEach(function (invitation) {
         var answers = new Map();
@@ -275,9 +299,40 @@
         });
       });
     var groups = Array.from(categories.values());
-    if (uncategorized.rows.length) groups.push(uncategorized);
-    $('view-guests').replaceChildren(...groups.map(function (group) {
-      var rows = group.rows;
+    var categorized = groups.reduce(function (total, group) { return total + group.rows.length; }, 0);
+    var courtesy = categories.get('guests - courtesy');
+    var courtesyCount = courtesy ? courtesy.rows.length : 0;
+    $('guest-stats').replaceChildren(...[
+      ['Total guests', categorized + uncategorized.rows.length],
+      ['Regular guests', categorized - courtesyCount],
+      ['Courtesy guests', courtesyCount],
+      ['Uncategorized', uncategorized.rows.length]
+    ].map(function (stat) {
+      return el('div', { class: 'stat' }, [
+        el('span', { class: 'stat-label', text: stat[0] }),
+        el('span', { class: 'stat-num', text: String(stat[1]) })
+      ]);
+    }));
+    var filter = $('guest-category-filter');
+    var selected = filter.value;
+    var options = [el('option', { value: '', text: 'All categories' })];
+    groups.concat(uncategorized).forEach(function (group) {
+      options.push(el('option', { value: group.filter, text: group.name }));
+    });
+    if (options.length !== filter.options.length || options.some(function (option, index) {
+      return option.value !== filter.options[index].value || option.text !== filter.options[index].text;
+    })) {
+      filter.replaceChildren(...options);
+      filter.value = options.some(function (option) { return option.value === selected; }) ? selected : '';
+    }
+    if (uncategorized.rows.length || filter.value === uncategorized.filter) groups.push(uncategorized);
+    var container = $('guest-category-groups');
+    container.replaceChildren(...groups.filter(function (group) {
+      return !filter.value || filter.value === group.filter;
+    }).map(function (group) {
+      var rows = group.rows.sort(function (a, b) {
+        return a.cells[0].textContent.localeCompare(b.cells[0].textContent, undefined, { sensitivity: 'base' });
+      });
       return el('section', {}, [
         el('h2', { text: group.name + ' (' + rows.length + ')' }),
         rows.length ? el('table', { role: 'table', class: 'guest-table category-guest-table', 'aria-label': group.name }, [
@@ -289,8 +344,10 @@
           el('p', { class: 'meta', text: 'No guests in this category.' })
       ]);
     }));
-    if (!groups.length) $('view-guests').appendChild(el('p', { class: 'meta', text: 'No guest categories or invitations yet.' }));
+    if (!groups.length) container.appendChild(el('p', { class: 'meta', text: 'No guest categories or invitations yet.' }));
   }
+
+  $('guest-category-filter').addEventListener('change', renderGuestsByCategory);
 
   function guestCategoryCell(code, slot, name, assigned, categories, id, edit) {
     var current = categories.get(assigned.toLowerCase());
@@ -318,7 +375,7 @@
   function showGuestCategoryError(edit, currentToken) {
     if (token() !== currentToken || view !== 'guests' || !edit.select.disabled) return;
     var focused = document.activeElement;
-    if (focused && focused.matches('#view-guests .guest-category-cell select')) {
+    if (focused && focused.matches('#view-guests select')) {
       focused.addEventListener('blur', function () {
         setTimeout(function () { showGuestCategoryError(edit, currentToken); }, 0);
       }, { once: true });
@@ -340,6 +397,7 @@
         var index = invitation ? (invitation.invitedSlots || []).indexOf(slot) : -1;
         if (index >= 0 && invitation.invited[index] === name) {
           invitation.invitedCategories[index] = result.category;
+          render(true);
         }
         return;
       }
@@ -378,7 +436,9 @@
       if (ua !== ub) return ub - ua;
       return a.party.localeCompare(b.party);
     }).filter(function (inv) {
-      if (category !== 'all' && category !== (inv.category || 'regular')) return false;
+      if (category !== 'all' && !responseGuests(inv).some(function (guest) {
+        return guest.category === category && ((filter !== 'yes' && filter !== 'no') || guest.attending === filter);
+      })) return false;
       if (filter === 'yes' && !countOf(inv, 'yes')) return false;      // anyone attending (incl. split invitations)
       if (filter === 'no' && !countOf(inv, 'no')) return false;        // anyone declining (incl. split invitations)
       if (filter === 'wait' && !isAwaitingReply(inv)) return false;
@@ -393,8 +453,11 @@
     });
     $('list').hidden = layout === 'list';
     $('guest-list').hidden = layout !== 'list';
-    if (layout === 'list') { renderGuestList(items, q); return; }
+    if (layout === 'list') { renderGuestList(items, q, category); return; }
     var people = items.reduce(function (sum, inv) {
+      if (category !== 'all') return sum + responseGuests(inv).filter(function (guest) {
+        return guest.category === category && ((filter !== 'yes' && filter !== 'no') || guest.attending === filter);
+      }).length;
       if (filter === 'yes') return sum + countOf(inv, 'yes');
       if (filter === 'no') return sum + countOf(inv, 'no');
       if (filter === 'wait' || filter === 'opened' || filter === 'unopened') return sum + inv.invited.length;
@@ -408,13 +471,14 @@
     items.forEach(function (inv) { list.appendChild(card(inv)); });
   }
 
-  function renderGuestList(items, q) {
+  function renderGuestList(items, q, category) {
     var rows = [];
     items.forEach(function (inv) {
       var response = inv.response;
       var shared = [inv.party, inv.code, response && response.message, response && response.email].join(' ').toLowerCase();
-      var guests = response ? response.guests : inv.invited.map(function (name) { return { name: name }; });
+      var guests = responseGuests(inv);
       guests.forEach(function (guest) {
+        if (category !== 'all' && category !== guest.category) return;
         if ((filter === 'yes' || filter === 'no') && guest.attending !== filter) return;
         if (q && !shared.includes(q) && !guest.name.toLowerCase().includes(q)) return;
         var status = guest.attending === 'yes' ? 'Attending' : guest.attending === 'no' ? 'Declined'
@@ -475,11 +539,11 @@
 
   function card(inv) {
     var st = statusOf(inv), r = inv.response;
-    var guests = (r ? r.guests : inv.invited.map(function (n) { return { name: n, attending: '' }; })).map(function (g) {
+    var guests = responseGuests(inv).map(function (g) {
       var cls = g.attending === 'yes' ? 'g-yes' : g.attending === 'no' ? 'g-no' : 'g-wait';
       if (view === 'responses' && (filter === 'yes' || filter === 'no') && g.attending !== filter) cls += ' g-dim';
       var mark = g.attending === 'yes' ? '✓' : g.attending === 'no' ? '✕' : '…';
-      return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name }),
+      return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name + (g.category === 'courtesy' ? ' · Courtesy' : '') }),
         el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' }),
         API.renameGuest ? el('button', { type: 'button', class: 'link guest-edit', text: 'Edit name',
           'aria-label': 'Edit name for ' + g.name, onclick: function (event) { editGuestName(inv, g.name, event.currentTarget); } }) : null]);
@@ -491,8 +555,7 @@
       : inv.deadlineInvalid ? 'Invalid deadline' : inv.closed ? 'Closed · No reply' : 'Awaiting reply';
     return el('article', { class: 'inv inv-' + st + (inv.active ? '' : ' inv-off') }, [
       el('div', { class: 'inv-head' }, [
-        el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code }),
-          inv.category === 'courtesy' ? el('span', { class: 'stat-unit', text: ' · Courtesy invite' }) : null]),
+        el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code })]),
         el('span', { class: 'pill pill-' + (inv.active ? st : 'off'), text: label })
       ]),
       el('p', { class: 'inv-deadline', text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
