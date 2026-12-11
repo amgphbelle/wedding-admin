@@ -32,6 +32,7 @@
       return post({ action: 'setGuestCategory', token: token, code: code, slot: slot, name: name, category: category });
     },
     activity: function (token, code) { return post({ action: 'activity', token: token, code: code || '' }); },
+    notifications: function (token) { return post({ action: 'notifications', token: token }); },
     seating: function (token, plan) {
       return post(Object.assign({ action: 'seating', token: token }, plan));
     },
@@ -166,6 +167,18 @@
       var ev = seeded.concat(s.log || [], s.visitLog || []).filter(function (e) { return !c || e.code === c; });
       ev.sort(function (a, b) { return a.time < b.time ? 1 : a.time > b.time ? -1 : 0; });
       return later({ ok: true, code: c, events: ev, total: ev.length, truncated: false });
+    },
+    notifications: async function () {
+      var res = await demo.activity('', '');
+      var first = new Map();
+      res.events.forEach(function (event) { if (event.type === 'visit') first.set(event.code, event); });
+      return { ok: true, notifications: res.events.filter(function (event) {
+        return event.type === 'rsvp' || first.get(event.code) === event;
+      }).slice(0, 50).map(function (event) {
+        return { id: JSON.stringify([event.type, event.code, event.time]), time: event.time, code: event.code,
+          party: event.party, title: event.type === 'rsvp' ? (event.kind === 'New' ? 'New RSVP from ' : 'RSVP updated by ') + event.party :
+            'Invitation opened', body: event.summary || (event.party + ' opened their invitation for the first time.') };
+      }) };
     },
     reset: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
   };

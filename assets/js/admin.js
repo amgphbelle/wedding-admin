@@ -12,6 +12,7 @@
   var seating;
   var pushSdk, pushLoading = false;
   var categoryEdits = new Map();
+  var notificationState;
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -37,7 +38,12 @@
 
   /* ---------------- sign-in ---------------- */
   function signinMessage(t) { $('signin-msg').textContent = t || ''; }
-  function showSignin() { $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; seating.reset(); setNames(''); }
+  function showSignin() {
+    $('notifications').close();
+    notificationState = null;
+    renderNotifications();
+    $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; seating.reset(); setNames('');
+  }
   // the couple's names come from the Sheet and only show while signed in
   function setNames(names) {
     $('brand-text').textContent = names || 'RSVP Dashboard';
@@ -85,6 +91,17 @@
       setNames(res.couple && res.couple.full);
       render();
       setupPush(res.pushAppId);
+      if (!notificationState || notificationState.account !== res.admin) {
+        var key = 'wedding-notifications-read:' + res.admin;
+        var read = [];
+        try {
+          var stored = JSON.parse(localStorage.getItem(key));
+          if (Array.isArray(stored)) read = stored;
+        } catch (error) {}
+        notificationState = { account: res.admin, key: key, read: new Set(read), items: null };
+        renderNotifications();
+      }
+      loadNotifications();
       if (view === 'seating' && !quiet) seating.open();
       if (quiet) toast('Updated');
     }).catch(function () {
@@ -92,9 +109,72 @@
     });
   }
 
+  function renderNotifications() {
+    var state = notificationState;
+    var items = state && state.items || [];
+    var unread = items.filter(function (item) { return !state.read.has(item.id); }).length;
+    var badge = $('notifications-badge');
+    badge.textContent = String(unread);
+    badge.hidden = !unread;
+    $('notifications-open').setAttribute('aria-label', unread ? 'Notifications, ' + unread + ' unread' : 'Notifications');
+    $('notifications-read').disabled = !unread;
+    $('notifications-retry').hidden = !state || !state.error;
+    $('notifications-status').textContent = !state ? '' : state.error ||
+      (!state.items ? 'Loading notifications…' : items.length ? '' : 'No notifications yet.');
+    $('notifications-list').replaceChildren(...items.map(function (item) {
+      return el('li', {}, [
+        el('strong', { text: item.title }),
+        state.read.has(item.id) ? null : el('span', { class: 'notification-unread', text: 'New' }),
+        item.body ? el('p', { text: item.body }) : null,
+        el('p', { class: 'meta', text: fmtDate(item.time) }),
+        item.code && data && data.invitations.some(function (inv) { return inv.code === item.code; }) ?
+          el('button', { type: 'button', class: 'feed-party', text: 'View invitation history',
+            'aria-label': 'View invitation history for ' + (item.party || item.code), onclick: function () {
+              markNotificationsRead([item]);
+              $('notifications').close();
+              openHistory(item.code, item.party);
+            } }) : null
+      ]);
+    }));
+  }
+
+  function markNotificationsRead(items) {
+    var state = notificationState;
+    items.forEach(function (item) { state.read.add(item.id); });
+    state.read = new Set(Array.from(state.read).slice(-100));
+    try { localStorage.setItem(state.key, JSON.stringify(Array.from(state.read))); } catch (error) {}
+    renderNotifications();
+  }
+
+  async function loadNotifications() {
+    var state = notificationState, currentToken = token();
+    if (!state || state.loading || !currentToken) return;
+    state.loading = true;
+    var oldError = state.error;
+    try {
+      var result = await API.notifications(currentToken);
+      if (!result.ok) {
+        state.error = result.error === 'unknown_action' ? 'Deploy the updated Apps Script to view notifications.' :
+          'Couldn’t load notifications. Try again.';
+      } else {
+        state.error = '';
+        if (JSON.stringify(state.items) !== JSON.stringify(result.notifications)) {
+          state.items = result.notifications;
+          if (notificationState === state && token() === currentToken) renderNotifications();
+          return;
+        }
+      }
+    } catch (error) {
+      state.error = 'Couldn’t load notifications. Try again.';
+    } finally {
+      state.loading = false;
+    }
+    if (oldError !== state.error && notificationState === state && token() === currentToken) renderNotifications();
+  }
+
   function setupPush(appId) {
     $('enable-push').hidden = $('disable-push').hidden = !appId;
-    if (!appId) return;
+    if (!appId) { $('notification-push-status').textContent = 'Phone push notifications are unavailable.'; return; }
     $('enable-push').disabled = $('disable-push').disabled = !pushSdk;
     if (pushLoading || pushSdk) return;
     pushLoading = true;
@@ -104,16 +184,17 @@
         await sdk.init({ appId: appId, welcomeNotification: { disable: true }, notifyButton: { enable: false } });
         if (!sdk.Notifications.isPushSupported()) {
           $('enable-push').hidden = $('disable-push').hidden = true;
+          $('notification-push-status').textContent = 'Push notifications are unavailable on this device.';
           return;
         }
         pushSdk = sdk;
         $('enable-push').disabled = $('disable-push').disabled = false;
       } catch (error) {
-        toast('Push setup failed. Check the OneSignal configuration.');
+        $('notification-push-status').textContent = 'Push setup failed. Check the OneSignal configuration.';
       }
     });
     var script = el('script', { src: 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js' });
-    script.onerror = function () { toast('Couldn’t load push notifications. Reload to try again.'); };
+    script.onerror = function () { $('notification-push-status').textContent = 'Couldn’t load push notifications. Reload to try again.'; };
     document.head.appendChild(script);
   }
 
@@ -128,7 +209,7 @@
           await new Promise(function (resolve) { setTimeout(resolve, 250); });
         }
         if (!subscription.optedIn || !subscription.id) {
-          toast('Allow notifications in your device settings, then try again.');
+          $('notification-push-status').textContent = 'Allow notifications in your device settings, then try again.';
           return;
         }
       }
@@ -138,9 +219,9 @@
         if (!result.ok) throw new Error('Push registration failed.');
       }
       if (!enabled) await subscription.optOut();
-      toast(enabled ? 'Push notifications enabled on this device.' : 'Push notifications disabled on this device.');
+      $('notification-push-status').textContent = enabled ? 'Push notifications enabled on this device.' : 'Push notifications disabled on this device.';
     } catch (error) {
-      toast('Couldn’t update push notifications. Check your sign-in and try again.');
+      $('notification-push-status').textContent = 'Couldn’t update push notifications. Check your sign-in and try again.';
     } finally {
       $('enable-push').disabled = $('disable-push').disabled = false;
     }
@@ -746,6 +827,20 @@
 
   /* ---------------- start ---------------- */
   function init() {
+    var notifications = $('notifications');
+    $('notifications-open').addEventListener('click', function () {
+      notifications.showModal();
+      document.body.classList.add('no-scroll');
+      loadNotifications();
+    });
+    notifications.addEventListener('close', function () {
+      if ($('history').hidden && !notifications.open) document.body.classList.remove('no-scroll');
+    });
+    $('notifications-close').addEventListener('click', function () { notifications.close(); });
+    $('notifications-read').addEventListener('click', function () { markNotificationsRead(notificationState.items); });
+    $('notifications-retry').addEventListener('click', loadNotifications);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) loadNotifications(); });
+    setInterval(function () { if (!document.hidden) loadNotifications(); }, 60000);
     $('enable-push').addEventListener('click', function () { changePush(true); });
     $('disable-push').addEventListener('click', function () { changePush(false); });
     seating = window.createSeatingPlanner(API, token, el);
