@@ -13,6 +13,7 @@
   var pushSdk, pushLoading = false;
   var categoryEdits = new Map();
   var notificationState;
+  var activeTopbarButton;
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -39,9 +40,7 @@
   /* ---------------- sign-in ---------------- */
   function signinMessage(t) { $('signin-msg').textContent = t || ''; }
   function showSignin() {
-    setProfileOpen(false);
-    $('notifications').close();
-    $('settings').close();
+    setTopbarPanel(null);
     notificationState = null;
     renderNotifications();
     $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; seating.reset(); setNames('');
@@ -133,7 +132,7 @@
           el('button', { type: 'button', class: 'feed-party', text: 'View invitation history',
             'aria-label': 'View invitation history for ' + (item.party || item.code), onclick: function () {
               markNotificationsRead([item]);
-              $('notifications').close();
+              setTopbarPanel(null);
               openHistory(item.code, item.party);
             } }) : null
       ]);
@@ -351,7 +350,9 @@
         el('span', { class: 'stat-unit', text: x[2] }),
         x[4] ? el('span', { class: 'stat-unit', text: categories.regular[x[4]] + ' regular · ' + categories.courtesy[x[4]] + ' courtesy' }) : null,
         x[3] === 'yes' && ageGroups ? el('span', { class: 'stat-unit', text:
-          ageGroups.adult + ' adults · ' + ageGroups.kid + ' kids · ' + ageGroups.toddler + ' toddlers' }) : null
+          ageGroups.adult + (ageGroups.adult === 1 ? ' adult' : ' adults') + ' · ' +
+          ageGroups.kid + (ageGroups.kid === 1 ? ' kid' : ' kids') + ' · ' +
+          ageGroups.toddler + (ageGroups.toddler === 1 ? ' toddler' : ' toddlers') }) : null
       ]));
     });
     var pct = s.invitations ? Math.round(100 * s.responded / s.invitations) : 0;
@@ -366,8 +367,12 @@
       return [name.toLowerCase(), { name: name, filter: 'category:' + name.toLowerCase(), rows: [] }];
     }));
     var uncategorized = { name: 'Uncategorized', filter: 'uncategorized', rows: [] };
+    var regular = { attending: 0, awaiting: 0 };
+    var courtesy = { attending: 0, awaiting: 0 };
+    var invitationCount = 0;
     data.invitations.slice().sort(function (a, b) { return a.party.localeCompare(b.party); })
       .forEach(function (invitation) {
+        if (invitation.invited.length) invitationCount++;
         var answers = new Map();
         (invitation.response ? invitation.response.guests : []).forEach(function (guest) {
           if (!answers.has(guest.name)) answers.set(guest.name, []);
@@ -382,6 +387,11 @@
           var group = categories.get(key) || uncategorized;
           var saved = answers.get(name);
           var answer = saved && saved.shift();
+          if (group !== uncategorized && invitation.active) {
+            var counts = key === 'guests - courtesy' ? courtesy : regular;
+            if (answer === 'yes') counts.attending++;
+            else if (isAwaitingReply(invitation)) counts.awaiting++;
+          }
           var response = answer === 'yes' ? 'Attending' : answer === 'no' ? 'Declined' : 'Awaiting Reply';
           group.rows.push(el('tr', { role: 'row' }, [
             el('td', { role: 'cell', class: 'guest-list-name', text: name }),
@@ -393,17 +403,20 @@
       });
     var groups = Array.from(categories.values());
     var categorized = groups.reduce(function (total, group) { return total + group.rows.length; }, 0);
-    var courtesy = categories.get('guests - courtesy');
-    var courtesyCount = courtesy ? courtesy.rows.length : 0;
+    var courtesyGroup = categories.get('guests - courtesy');
+    var courtesyCount = courtesyGroup ? courtesyGroup.rows.length : 0;
     $('guest-stats').replaceChildren(...[
-      ['Total guests', categorized + uncategorized.rows.length],
-      ['Regular guests', categorized - courtesyCount],
-      ['Courtesy guests', courtesyCount],
-      ['Uncategorized', uncategorized.rows.length]
+      ['Total guests', categorized + uncategorized.rows.length,
+        'Across ' + invitationCount + (invitationCount === 1 ? ' invitation' : ' invitations')],
+      ['Regular guests', categorized - courtesyCount, regular.attending + ' attending · ' + regular.awaiting + ' awaiting reply'],
+      ['Courtesy guests', courtesyCount, courtesy.attending + ' attending · ' + courtesy.awaiting + ' awaiting reply'],
+      ['Uncategorized', uncategorized.rows.length, !uncategorized.rows.length ? 'All guests categorized' :
+        uncategorized.rows.length + (uncategorized.rows.length === 1 ? ' needs a category' : ' need a category')]
     ].map(function (stat) {
       return el('div', { class: 'stat' }, [
         el('span', { class: 'stat-label', text: stat[0] }),
-        el('span', { class: 'stat-num', text: String(stat[1]) })
+        el('span', { class: 'stat-num', text: String(stat[1]) }),
+        el('span', { class: 'stat-unit', text: stat[2] })
       ]);
     }));
     var filter = $('guest-category-filter');
@@ -838,40 +851,37 @@
   function closeHistory() { $('history').hidden = true; document.body.classList.remove('no-scroll'); }
 
   /* ---------------- start ---------------- */
-  function setProfileOpen(open) {
-    $('profile-panel').hidden = !open;
-    $('profile-open').setAttribute('aria-expanded', String(open));
+  function setTopbarPanel(button) {
+    if (activeTopbarButton) {
+      $(activeTopbarButton.getAttribute('aria-controls')).hidden = true;
+      activeTopbarButton.setAttribute('aria-expanded', 'false');
+    }
+    activeTopbarButton = button;
+    if (button) {
+      $(button.getAttribute('aria-controls')).hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+    }
   }
 
   function init() {
-    var notifications = $('notifications');
-    var settings = $('settings');
-    $('notifications-open').addEventListener('click', function () {
-      notifications.showModal();
-      document.body.classList.add('no-scroll');
-      loadNotifications();
-    });
-    $('settings-open').addEventListener('click', function () {
-      settings.showModal();
-      document.body.classList.add('no-scroll');
-    });
-    $('settings-close').addEventListener('click', function () { settings.close(); });
-    $('profile-open').addEventListener('click', function () { setProfileOpen($('profile-panel').hidden); });
-    document.addEventListener('click', function (event) {
-      if (!$('profile').contains(event.target)) setProfileOpen(false);
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !$('profile-panel').hidden) {
-        setProfileOpen(false);
-        $('profile-open').focus();
-      }
-    });
-    [notifications, settings].forEach(function (dialog) {
-      dialog.addEventListener('close', function () {
-        if ($('history').hidden && !notifications.open && !settings.open) document.body.classList.remove('no-scroll');
+    ['notifications-open', 'settings-open', 'profile-open'].forEach(function (id) {
+      var button = $(id);
+      button.addEventListener('click', function () {
+        setTopbarPanel(activeTopbarButton === button ? null : button);
+        if (activeTopbarButton === button && id === 'notifications-open') loadNotifications();
       });
     });
-    $('notifications-close').addEventListener('click', function () { notifications.close(); });
+    document.addEventListener('click', function (event) {
+      if (activeTopbarButton && !activeTopbarButton.contains(event.target) &&
+          !$(activeTopbarButton.getAttribute('aria-controls')).contains(event.target)) setTopbarPanel(null);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && activeTopbarButton) {
+        var button = activeTopbarButton;
+        setTopbarPanel(null);
+        button.focus();
+      }
+    });
     $('notifications-read').addEventListener('click', function () { markNotificationsRead(notificationState.items); });
     $('notifications-retry').addEventListener('click', loadNotifications);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) loadNotifications(); });
