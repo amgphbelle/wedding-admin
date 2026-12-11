@@ -17,7 +17,17 @@
 <body>
   <header class="topbar">
     <div class="brand"><img src="assets/img/monogram.png" alt="" width="40" height="40"><span id="brand-text">RSVP Dashboard</span></div>
-    <div class="who" id="who" hidden><span id="who-email"></span><button type="button" class="link" id="signout">Sign out</button></div>
+    <div class="who" id="who" hidden>
+      <button type="button" class="btn btn-ghost topbar-icon" id="notifications-open" aria-label="Notifications" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        <span id="notifications-badge" hidden></span>
+      </button>
+      <button type="button" class="btn btn-ghost topbar-icon" id="settings-open" aria-label="Settings" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.5 1.4.8 2.5-.7 2 3.4-1.9 1.8v2.4l1.9 1.8-2 3.4-2.5-.7-1.4.8L14 21h-4l-.6-2.5-1.4-.8-2.5.7-2-3.4 1.9-1.8v-2.4L3.5 9l2-3.4 2.5.7 1.4-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <span id="who-email"></span>
+      <button type="button" class="link" id="signout">Sign out</button>
+    </div>
   </header>
 
   <main>
@@ -35,10 +45,6 @@
       <div class="dash-head">
         <h1>RSVP Dashboard</h1>
         <div class="head-actions">
-          <button type="button" class="btn btn-ghost" id="notifications-open" aria-label="Notifications" aria-haspopup="dialog">
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-            <span id="notifications-badge" hidden></span>
-          </button>
           <button type="button" class="btn btn-ghost" id="refresh">Refresh</button>
           <button type="button" class="btn" id="csv">Download CSV</button>
         </div>
@@ -180,11 +186,20 @@
       </div>
       <p id="notifications-status" class="meta" role="status"></p>
       <ul id="notifications-list"></ul>
-      <div class="notification-actions notification-push">
-        <button type="button" class="btn btn-ghost" id="enable-push" hidden>Enable push notifications</button>
-        <button type="button" class="btn btn-ghost" id="disable-push" hidden>Disable push notifications</button>
-        <p class="meta" id="notification-push-status" role="status"></p>
+    </dialog>
+    <dialog id="settings" class="modal-card" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" class="modal-close" id="settings-close" aria-label="Close settings" autofocus>×</button>
       </div>
+      <section class="settings-push" aria-labelledby="settings-push-title">
+        <h3 id="settings-push-title">Push notifications on this device</h3>
+        <p class="meta" id="notification-push-status" role="status"></p>
+        <div class="notification-actions">
+          <button type="button" class="btn btn-ghost" id="enable-push" hidden>Enable push notifications</button>
+          <button type="button" class="btn btn-ghost" id="disable-push" hidden>Disable push notifications</button>
+        </div>
+      </section>
     </dialog>
     <div id="history" class="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="history-title">
