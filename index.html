@@ -43,6 +43,7 @@
       </div>
       <nav class="views" aria-label="Dashboard views">
         <button type="button" class="view-btn is-on" data-view="responses" aria-pressed="true">Responses</button>
+        <button type="button" class="view-btn" data-view="guests" aria-pressed="false">Guests</button>
         <button type="button" class="view-btn" data-view="activity" aria-pressed="false">Activity</button>
         <button type="button" class="view-btn" data-view="seating" aria-pressed="false">Seating plan</button>
       </nav>
@@ -96,6 +97,7 @@
         <p class="count" id="feed-count"></p>
         <div id="feed" class="feed"></div>
       </div>
+      <section id="view-guests" aria-label="Guests by category" hidden></section>
       <section id="view-seating" class="seating" aria-label="Reception seating plan" hidden>
         <div class="seating-toolbar">
           <p id="seating-count"></p>
