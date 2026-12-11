@@ -14,6 +14,7 @@
   var categoryEdits = new Map();
   var notificationState;
   var activeTopbarButton;
+  var invitationDraft, invitationSaving = false;
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -41,6 +42,8 @@
   function signinMessage(t) { $('signin-msg').textContent = t || ''; }
   function showSignin() {
     setTopbarPanel(null);
+    $('invitation-dialog').close();
+    invitationDraft = null;
     notificationState = null;
     renderNotifications();
     $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; seating.reset(); setNames('');
@@ -726,6 +729,119 @@
     }
   }
 
+  function updateInvitationGuestControls() {
+    var rows = $('invitation-guests').children;
+    $('invitation-add-guest').disabled = rows.length >= data.invitationGuestLimit;
+    Array.from(rows).forEach(function (row, index) {
+      row.querySelector('legend').textContent = 'Guest ' + (index + 1);
+      row.querySelector('button').hidden = rows.length === 1;
+    });
+  }
+
+  function addInvitationGuest() {
+    var guests = $('invitation-guests');
+    if (guests.children.length >= data.invitationGuestLimit) return;
+    var name = el('input', { name: 'guestName', required: true, maxlength: 150 });
+    var row = el('fieldset', { class: 'invitation-guest' }, [
+      el('legend'),
+      el('label', {}, ['Guest name', name]),
+      el('label', {}, ['Guest category', el('select', { name: 'category' },
+        [el('option', { value: '', text: 'Uncategorized' })].concat((data.guestCategories || []).map(function (category) {
+          return el('option', { value: category, text: category });
+        })))]),
+      el('label', {}, ['Age group', el('select', { name: 'ageGroup' }, ['Adult', 'Kid', 'Toddler'].map(function (age) {
+        return el('option', { value: age.toLowerCase(), text: age });
+      }))]),
+      el('label', {}, ['Last name for registration', el('input', { name: 'lastName', maxlength: 150 })]),
+      el('button', { type: 'button', class: 'btn btn-ghost', text: 'Remove guest', onclick: function () {
+        row.remove();
+        updateInvitationGuestControls();
+        $('invitation-add-guest').focus();
+      } })
+    ]);
+    guests.appendChild(row);
+    updateInvitationGuestControls();
+    return name;
+  }
+
+  function openInvitationForm() {
+    if (!invitationDraft) {
+      $('invitation-form').reset();
+      $('invitation-form').hidden = false;
+      $('invitation-result').hidden = true;
+      $('invitation-fields').disabled = !data.invitationGuestLimit;
+      $('invitation-submit').disabled = !data.invitationGuestLimit;
+      $('invitation-submit').textContent = 'Create invitation';
+      $('invitation-status').textContent = data.invitationGuestLimit ? '' :
+        'Deploy the updated Apps Script and check that Guests has at least one guest name column.';
+      $('invitation-deadline-default').textContent = data.deadlineText ? 'Default: ' + data.deadlineText : 'Uses the default when left blank.';
+      $('invitation-guests').replaceChildren();
+      addInvitationGuest();
+    }
+    $('invitation-dialog').showModal();
+    document.body.classList.add('no-scroll');
+  }
+
+  async function createInvitation(event) {
+    event.preventDefault();
+    if (invitationSaving) return;
+    var form = event.currentTarget, currentToken = token();
+    if (!invitationDraft) {
+      var party = form.elements.party.value.trim();
+      var guests = Array.from($('invitation-guests').children).map(function (row) {
+        return { name: row.querySelector('[name=guestName]').value.trim(), category: row.querySelector('[name=category]').value,
+          ageGroup: row.querySelector('[name=ageGroup]').value, lastName: row.querySelector('[name=lastName]').value.trim() };
+      });
+      if (!party || guests.some(function (guest) { return !guest.name; })) {
+        $('invitation-status').textContent = 'Enter a party name and a name for each guest.';
+        return;
+      }
+      invitationDraft = { requestId: crypto.randomUUID(), party: party, deadline: form.elements.deadline.value, guests: guests };
+    }
+    invitationSaving = true;
+    $('invitation-fields').disabled = $('invitation-submit').disabled = $('invitation-close').disabled = true;
+    $('invitation-status').textContent = 'Creating invitation…';
+    try {
+      var result = await API.createInvitation(currentToken, invitationDraft);
+      if (token() !== currentToken) return;
+      if (result.ok) {
+        invitationDraft = null;
+        form.hidden = true;
+        $('invitation-link').value = result.url;
+        $('invitation-result').hidden = false;
+        $('invitation-status').textContent = 'Invitation created.';
+        $('invitation-copy').focus();
+        fetchData(currentToken, true);
+        return;
+      }
+      var messages = {
+        bad_invitation: 'Check the party and guest names.',
+        bad_deadline: 'Enter a valid RSVP deadline.',
+        bad_category: 'A selected category is no longer available. Refresh and try again.',
+        guest_limit: 'This invitation exceeds the guest slots in Sheets.',
+        busy: 'The dashboard is busy. Try again.',
+        missing_columns: 'Add the missing Guests columns in Sheets: ' + (result.columns || []).join(', '),
+        unknown_action: 'Deploy the updated Apps Script to create invitations.',
+        site_url_required: 'Set the HTTPS Site URL in the Settings sheet.',
+        signin_required: 'Sign in again to create invitations.',
+        token_expired: 'Sign in again to create invitations.'
+      };
+      if (messages[result.error]) {
+        invitationDraft = null;
+        $('invitation-status').textContent = messages[result.error];
+        return;
+      }
+      $('invitation-status').textContent = 'Couldn’t confirm creation. Retry to check the same invitation.';
+    } catch (error) {
+      $('invitation-status').textContent = 'Couldn’t confirm creation. Retry to check the same invitation.';
+    } finally {
+      invitationSaving = false;
+      $('invitation-submit').disabled = $('invitation-close').disabled = false;
+      $('invitation-fields').disabled = !!invitationDraft;
+      $('invitation-submit').textContent = invitationDraft ? 'Retry' : 'Create invitation';
+    }
+  }
+
   function setLayout(next) {
     layout = next;
     document.querySelectorAll('[data-layout]').forEach(function (button) {
@@ -781,6 +897,7 @@
     $('view-activity').hidden = v !== 'activity';
     $('view-seating').hidden = v !== 'seating';
     $('csv').hidden = v !== 'responses';
+    $('new-invitation').hidden = v !== 'responses' || !API.createInvitation;
     if (v === 'activity') loadActivity();
     if (v === 'guests' && data) renderGuestsByCategory();
     if (v === 'seating') seating.open();
@@ -867,6 +984,27 @@
   }
 
   function init() {
+    var invitationDialog = $('invitation-dialog');
+    $('new-invitation').hidden = !API.createInvitation;
+    $('new-invitation').addEventListener('click', openInvitationForm);
+    $('invitation-add-guest').addEventListener('click', function () {
+      var name = addInvitationGuest();
+      if (name) name.focus();
+    });
+    $('invitation-form').addEventListener('submit', createInvitation);
+    $('invitation-close').addEventListener('click', function () { invitationDialog.close(); });
+    invitationDialog.addEventListener('cancel', function (event) { if (invitationSaving) event.preventDefault(); });
+    invitationDialog.addEventListener('close', function () { document.body.classList.remove('no-scroll'); });
+    $('invitation-copy').addEventListener('click', async function () {
+      var input = $('invitation-link');
+      try {
+        await navigator.clipboard.writeText(input.value);
+        $('invitation-status').textContent = 'Invitation link copied.';
+      } catch (error) {
+        input.select();
+        $('invitation-status').textContent = 'Select and copy the invitation link.';
+      }
+    });
     ['notifications-open', 'settings-open', 'profile-open'].forEach(function (id) {
       var button = $(id);
       button.addEventListener('click', function () {

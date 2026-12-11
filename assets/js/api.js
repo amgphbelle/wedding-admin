@@ -33,6 +33,9 @@
     },
     activity: function (token, code) { return post({ action: 'activity', token: token, code: code || '' }); },
     notifications: function (token) { return post({ action: 'notifications', token: token }); },
+    createInvitation: function (token, invitation) {
+      return post(Object.assign({ action: 'createInvitation', token: token }, invitation));
+    },
     seating: function (token, plan) {
       return post(Object.assign({ action: 'seating', token: token }, plan));
     },
