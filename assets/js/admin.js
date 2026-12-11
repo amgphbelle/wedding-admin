@@ -256,14 +256,32 @@
     if (uncategorized.invitations.length) groups.push(uncategorized);
     $('view-guests').replaceChildren(...groups.map(function (group) {
       group.invitations.sort(function (a, b) { return a.party.localeCompare(b.party); });
+      var rows = [];
+      group.invitations.forEach(function (invitation) {
+        var answers = new Map();
+        (invitation.response ? invitation.response.guests : []).forEach(function (guest) {
+          if (!answers.has(guest.name)) answers.set(guest.name, []);
+          answers.get(guest.name).push(guest.attending);
+        });
+        invitation.invited.forEach(function (name) {
+          var saved = answers.get(name);
+          var answer = saved && saved.shift();
+          var response = answer === 'yes' ? 'Attending' : answer === 'no' ? 'Declined' : 'Awaiting Reply';
+          rows.push(el('tr', { role: 'row' }, [
+            el('td', { role: 'cell', class: 'guest-list-name', text: name }),
+            el('td', { role: 'cell', 'data-label': 'Party Name', text: invitation.party }),
+            el('td', { role: 'cell', class: 'guest-list-status', text: response })
+          ]));
+        });
+      });
       return el('section', {}, [
-        el('h2', { text: group.name }),
-        group.invitations.length ? el('ul', { class: 'category-guest-list' }, group.invitations.map(function (invitation) {
-          return el('li', {}, [
-            el('strong', { text: invitation.party }),
-            el('span', { text: invitation.invited.join(', ') })
-          ]);
-        })) :
+        el('h2', { text: group.name + ' (' + rows.length + ')' }),
+        rows.length ? el('table', { role: 'table', class: 'guest-table category-guest-table', 'aria-label': group.name }, [
+          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'Response'].map(function (label) {
+            return el('th', { role: 'columnheader', scope: 'col', text: label });
+          }))]),
+          el('tbody', { role: 'rowgroup' }, rows)
+        ]) :
           el('p', { class: 'meta', text: 'No invitations in this category.' })
       ]);
     }));
