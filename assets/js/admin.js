@@ -407,6 +407,7 @@
           var group = categories.get(key) || uncategorized;
           var saved = answers.get(name);
           var answer = saved && saved.shift();
+          var ageGroup = (invitation.invitedAgeGroups || [])[index];
           if (group !== uncategorized && invitation.active) {
             var counts = key === 'guests - courtesy' ? courtesy : regular;
             if (answer === 'yes') counts.attending++;
@@ -416,6 +417,8 @@
             el('td', { role: 'cell', class: 'guest-list-name', text: name }),
             el('td', { role: 'cell', 'data-label': 'Party Name', text: invitation.party }),
             guestRsvpCell(guestRsvpStatus(invitation, answer)),
+            el('td', { role: 'cell', 'data-label': 'Age Group',
+              text: ageGroup === 'kid' ? 'Kid' : ageGroup === 'toddler' ? 'Toddler' : 'Adult' }),
             guestCategoryCell(invitation.code, slot, name, assigned, categories, id, edit)
           ]));
         });
@@ -460,7 +463,7 @@
       return el('section', {}, [
         el('h2', { text: group.name + ' (' + rows.length + ')' }),
         rows.length ? el('table', { role: 'table', class: 'guest-table category-guest-table', 'aria-label': group.name }, [
-          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'RSVP Status', 'Category'].map(function (label) {
+          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'RSVP Status', 'Age Group', 'Category'].map(function (label) {
             return el('th', { role: 'columnheader', scope: 'col', text: label });
           }))]),
           el('tbody', { role: 'rowgroup' }, rows)
