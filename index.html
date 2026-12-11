@@ -3,10 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>RSVP Dashboard</title>
+  <title>RSVP Dashboard · Paolo &amp; Margaret</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#F5F0F0">
-  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,58 +15,16 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><img src="assets/img/monogram.png" alt="" width="40" height="40"><span id="brand-text">RSVP Dashboard</span></div>
-    <div class="who" id="who" hidden>
-      <button type="button" class="btn btn-ghost topbar-icon" id="notifications-open" aria-label="Notifications" aria-expanded="false" aria-controls="notifications">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-        <span id="notifications-badge" hidden></span>
-      </button>
-      <section id="notifications" class="topbar-panel" aria-labelledby="notifications-title" hidden>
-        <div class="modal-head">
-          <h2 id="notifications-title">Notifications</h2>
-        </div>
-        <div class="notification-actions">
-          <button type="button" class="btn btn-ghost" id="notifications-read" disabled>Mark all as read</button>
-          <button type="button" class="btn btn-ghost" id="notifications-retry" hidden>Retry</button>
-        </div>
-        <p id="notifications-status" class="meta" role="status"></p>
-        <ul id="notifications-list"></ul>
-      </section>
-      <button type="button" class="btn btn-ghost topbar-icon" id="settings-open" aria-label="Settings" aria-expanded="false" aria-controls="settings">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.5 1.4.8 2.5-.7 2 3.4-1.9 1.8v2.4l1.9 1.8-2 3.4-2.5-.7-1.4.8L14 21h-4l-.6-2.5-1.4-.8-2.5.7-2-3.4 1.9-1.8v-2.4L3.5 9l2-3.4 2.5.7 1.4-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-      <section id="settings" class="topbar-panel" aria-labelledby="settings-title" hidden>
-        <div class="modal-head">
-          <h2 id="settings-title">Settings</h2>
-        </div>
-        <section class="settings-push" aria-labelledby="settings-push-title">
-          <h3 id="settings-push-title">Push notifications on this device</h3>
-          <p class="meta" id="notification-push-status" role="status"></p>
-          <button type="button" class="push-switch" id="push-switch" role="switch" aria-checked="false"
-            aria-labelledby="settings-push-title" aria-describedby="notification-push-status" hidden>
-            <span class="push-switch-track" aria-hidden="true"></span>
-            <span id="push-switch-label" aria-hidden="true">Off</span>
-          </button>
-        </section>
-      </section>
-      <div class="profile" id="profile">
-        <button type="button" class="btn btn-ghost topbar-icon" id="profile-open" aria-label="Account" aria-expanded="false" aria-controls="profile-panel">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
-        </button>
-        <div class="topbar-panel" id="profile-panel" hidden>
-          <p id="who-email"></p>
-          <button type="button" class="btn btn-ghost" id="signout">Sign out</button>
-        </div>
-      </div>
-    </div>
+    <div class="brand"><img src="assets/img/monogram.png" alt="" width="40" height="40"><span>RSVP Dashboard</span></div>
+    <div class="who" id="who" hidden><span id="who-email"></span><button type="button" class="link" id="signout">Sign out</button></div>
   </header>
 
   <main>
     <section id="signin" class="signin">
       <img src="assets/img/monogram.png" alt="P and M monogram" width="120" height="120">
-      <h1>RSVP Dashboard</h1>
+      <h1>Paolo &amp; Margaret</h1>
+      <p class="sub">RSVP dashboard</p>
       <p id="signin-help">Sign in with a Google account listed on the Admins tab of your Sheet.</p>
-      <label class="remember-signin"><input type="checkbox" id="remember-signin"> Keep me signed in for 30 days</label>
       <div id="gsi-button" class="gsi"></div>
       <button type="button" class="btn" id="demo-signin" hidden>Demo sign-in</button>
       <p id="signin-msg" class="msg" role="alert"></p>
@@ -75,43 +32,27 @@
 
     <section id="dash" class="dash" hidden>
       <div class="dash-head">
-        <h1>RSVP Dashboard</h1>
+        <div>
+          <nav class="views" aria-label="Views">
+            <button type="button" class="view-btn is-on" data-view="responses">Responses</button>
+            <button type="button" class="view-btn" data-view="activity">Activity</button>
+          </nav>
+          <p class="meta" id="meta"></p>
+        </div>
         <div class="head-actions">
-          <button type="button" class="btn btn-ghost" id="new-invitation" aria-haspopup="dialog">New invitation</button>
           <button type="button" class="btn btn-ghost" id="refresh">Refresh</button>
           <button type="button" class="btn" id="csv">Download CSV</button>
         </div>
       </div>
-      <nav class="views" aria-label="Dashboard views">
-        <button type="button" class="view-btn is-on" data-view="responses" aria-pressed="true">Responses</button>
-        <button type="button" class="view-btn" data-view="guests" aria-pressed="false">Guests</button>
-        <button type="button" class="view-btn" data-view="activity" aria-pressed="false">Activity</button>
-        <button type="button" class="view-btn" data-view="seating" aria-pressed="false">Seating plan</button>
-      </nav>
-      <p class="meta dash-meta" id="meta"></p>
 
       <div id="view-responses">
 
       <div class="stats" id="stats"></div>
-      <p class="meta" id="seat-planning" hidden></p>
-      <div class="completion">
-        <span>RSVP completion</span>
-        <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
-        <span id="progress-label"></span>
-      </div>
+      <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
 
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search names, codes, messages…" aria-label="Search">
-        <select id="invite-category" class="invite-category" aria-label="Guest type">
-          <option value="all">All categories</option>
-          <option value="regular">Regular guests</option>
-          <option value="courtesy">Courtesy guests</option>
-        </select>
-        <div class="layout-toggle" role="group" aria-label="Response layout">
-          <button type="button" class="chip is-on" data-layout="cards" aria-pressed="true">Cards</button>
-          <button type="button" class="chip" data-layout="list" aria-pressed="false">List</button>
-        </div>
-        <div class="filters" role="group" aria-label="Filter invitations">
+        <div class="filters" role="tablist" aria-label="Filter">
           <button type="button" class="chip is-on" data-filter="all">All</button>
           <button type="button" class="chip" data-filter="yes">Attending</button>
           <button type="button" class="chip" data-filter="no">Declined</button>
@@ -123,7 +64,6 @@
       </div>
       <p class="count" id="count"></p>
       <div id="list" class="list"></div>
-      <div id="guest-list" hidden></div>
       </div>
 
       <div id="view-activity" hidden>
@@ -138,100 +78,8 @@
         <p class="count" id="feed-count"></p>
         <div id="feed" class="feed"></div>
       </div>
-      <section id="view-guests" aria-label="Guests by category" hidden>
-        <div id="guest-stats" class="stats" aria-label="Guest totals"></div>
-        <div class="toolbar">
-          <label for="guest-category-filter">Category</label>
-          <select id="guest-category-filter" class="invite-category"></select>
-        </div>
-        <div id="guest-category-groups"></div>
-      </section>
-      <section id="view-seating" class="seating" aria-label="Reception seating plan" hidden>
-        <div class="seating-toolbar">
-          <p id="seating-count"></p>
-          <button type="button" class="btn" id="seating-save" hidden disabled>Retry save</button>
-          <button type="button" class="btn btn-ghost" id="seating-export" disabled>Export registration list</button>
-        </div>
-        <p id="seating-status" class="meta" role="status"></p>
-        <div id="seating-editor" class="seating-editor" hidden>
-          <aside class="seating-roster">
-            <h2>Guest roster</h2>
-            <div class="layout-toggle seating-roster-toggle" role="group" aria-label="Guest seating status">
-              <button type="button" class="chip is-on" id="seating-unseated" aria-pressed="true">Unseated <span>0</span></button>
-              <button type="button" class="chip" id="seating-seated" aria-pressed="false">Seated <span>0</span></button>
-            </div>
-            <label class="sr-only" for="seating-search">Search guest roster</label>
-            <input type="search" id="seating-search" placeholder="Search unseated guests">
-            <div id="seating-guests" class="seating-guests"></div>
-          </aside>
-          <div class="seating-floor">
-            <h2>Reception layout</h2>
-            <p class="meta">Drag a guest onto an open chair, or select a guest and then tap a chair. Use the seat menu to assign without scrolling the map.</p>
-            <div class="seating-controls">
-              <span id="seating-selection" class="seating-selection" aria-live="polite" hidden></span>
-              <select id="seating-picker" aria-label="Choose an open seat" disabled><option value="">Choose an open seat</option></select>
-              <button type="button" class="btn btn-ghost" id="seating-remove" disabled>Unseat guest</button>
-            </div>
-            <div class="seating-legend"><span>Open chair</span><span>Seated guest</span></div>
-            <div class="seating-map-controls">
-              <div class="layout-toggle" role="group" aria-label="Floor plan orientation">
-                <button type="button" class="chip is-on" id="seating-portrait" aria-pressed="true">Portrait</button>
-                <button type="button" class="chip" id="seating-landscape" aria-pressed="false">Landscape</button>
-              </div>
-              <div class="layout-toggle" role="group" aria-label="Floor plan zoom">
-                <button type="button" class="chip" id="seating-zoom-out" aria-label="Zoom out">−</button>
-                <button type="button" class="chip" id="seating-fit" aria-label="Fit floor plan" aria-pressed="true">Fit</button>
-                <button type="button" class="chip" id="seating-zoom-in" aria-label="Zoom in">+</button>
-              </div>
-            </div>
-            <div class="seating-scroll" tabindex="0" aria-label="Scrollable reception floor plan">
-              <div id="seating-map" class="seating-map">
-                <svg class="seating-layout" viewBox="0 0 1122 1402" role="img" aria-labelledby="seating-layout-title">
-                  <title id="seating-layout-title">Reception floor plan with stage, VIP, numbered, and buffer tables</title>
-                  <g class="seating-drawing">
-                  <rect class="seating-fixture" x="370" y="26" width="336" height="120" rx="6"/>
-                  <rect class="seating-fixture" x="456" y="42" width="166" height="68" rx="9"/>
-                  <text x="538" y="169">Stage</text>
-                  <circle class="seating-fixture" cx="293" cy="134" r="50"/>
-                  <text x="293" y="134">Cake</text>
-                  <text x="138" y="188">Band</text>
-                  <path class="seating-table" d="M748 156 L852 168 A53 53 0 0 1 748 156 Z"/>
-                  <text x="810" y="82" data-landscape-offset="80 20">Couple’s table</text>
-                  <rect class="seating-fixture" x="1026" y="156" width="36" height="178" rx="4"/>
-                  <text x="940" y="265">Tech booth</text>
-                  </g>
-                </svg>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </section>
 
-    <dialog id="invitation-dialog" class="modal-card" aria-labelledby="invitation-title">
-      <div class="modal-head">
-        <h2 id="invitation-title">New invitation</h2>
-        <button type="button" class="modal-close" id="invitation-close" aria-label="Close new invitation">×</button>
-      </div>
-      <div id="invitation-body">
-      <form id="invitation-form">
-        <fieldset id="invitation-fields">
-          <label>Party name <input name="party" required maxlength="150" autofocus></label>
-          <label>RSVP deadline <span class="meta" id="invitation-deadline-default"></span><input type="date" name="deadline"></label>
-          <div id="invitation-guests"></div>
-          <button type="button" class="btn btn-ghost" id="invitation-add-guest"><span aria-hidden="true">+</span> Add guest</button>
-        </fieldset>
-      </form>
-      <div id="invitation-result" hidden>
-        <label>Invitation link <input id="invitation-link" type="url" readonly></label>
-        <button type="button" class="btn" id="invitation-copy">Copy invitation link</button>
-      </div>
-      </div>
-      <div class="invitation-footer">
-        <button type="submit" form="invitation-form" class="btn" id="invitation-submit">Create invitation</button>
-        <p class="meta" id="invitation-status" role="status"></p>
-      </div>
-    </dialog>
     <div id="history" class="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="history-title">
         <div class="modal-head">
@@ -247,7 +95,6 @@
 
   <script src="assets/js/config.js"></script>
   <script src="assets/js/api.js"></script>
-  <script src="assets/js/seating.js"></script>
   <script src="assets/js/admin.js"></script>
 </body>
 </html>
