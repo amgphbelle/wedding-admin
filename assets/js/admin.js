@@ -40,6 +40,7 @@
   function signinMessage(t) { $('signin-msg').textContent = t || ''; }
   function showSignin() {
     $('notifications').close();
+    $('settings').close();
     notificationState = null;
     renderNotifications();
     $('dash').hidden = true; $('who').hidden = true; $('signin').hidden = false; seating.reset(); setNames('');
@@ -173,11 +174,14 @@
   }
 
   function setupPush(appId) {
-    $('enable-push').hidden = $('disable-push').hidden = !appId;
-    if (!appId) { $('notification-push-status').textContent = 'Phone push notifications are unavailable.'; return; }
-    $('enable-push').disabled = $('disable-push').disabled = !pushSdk;
+    if (!appId) {
+      $('enable-push').hidden = $('disable-push').hidden = true;
+      $('notification-push-status').textContent = 'Phone push notifications are unavailable.';
+      return;
+    }
     if (pushLoading || pushSdk) return;
     pushLoading = true;
+    $('notification-push-status').textContent = 'Checking push notification status…';
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async function (sdk) {
       try {
@@ -188,7 +192,8 @@
           return;
         }
         pushSdk = sdk;
-        $('enable-push').disabled = $('disable-push').disabled = false;
+        $('enable-push').hidden = $('disable-push').hidden = false;
+        updatePushStatus();
       } catch (error) {
         $('notification-push-status').textContent = 'Push setup failed. Check the OneSignal configuration.';
       }
@@ -196,6 +201,12 @@
     var script = el('script', { src: 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js' });
     script.onerror = function () { $('notification-push-status').textContent = 'Couldn’t load push notifications. Reload to try again.'; };
     document.head.appendChild(script);
+  }
+
+  function updatePushStatus() {
+    var subscribed = pushSdk.User.PushSubscription.optedIn;
+    $('notification-push-status').textContent = subscribed ?
+      'Push notifications are enabled on this device.' : 'Push notifications are disabled on this device.';
   }
 
   async function changePush(enabled) {
@@ -219,7 +230,7 @@
         if (!result.ok) throw new Error('Push registration failed.');
       }
       if (!enabled) await subscription.optOut();
-      $('notification-push-status').textContent = enabled ? 'Push notifications enabled on this device.' : 'Push notifications disabled on this device.';
+      updatePushStatus();
     } catch (error) {
       $('notification-push-status').textContent = 'Couldn’t update push notifications. Check your sign-in and try again.';
     } finally {
@@ -828,13 +839,21 @@
   /* ---------------- start ---------------- */
   function init() {
     var notifications = $('notifications');
+    var settings = $('settings');
     $('notifications-open').addEventListener('click', function () {
       notifications.showModal();
       document.body.classList.add('no-scroll');
       loadNotifications();
     });
-    notifications.addEventListener('close', function () {
-      if ($('history').hidden && !notifications.open) document.body.classList.remove('no-scroll');
+    $('settings-open').addEventListener('click', function () {
+      settings.showModal();
+      document.body.classList.add('no-scroll');
+    });
+    $('settings-close').addEventListener('click', function () { settings.close(); });
+    [notifications, settings].forEach(function (dialog) {
+      dialog.addEventListener('close', function () {
+        if ($('history').hidden && !notifications.open && !settings.open) document.body.classList.remove('no-scroll');
+      });
     });
     $('notifications-close').addEventListener('click', function () { notifications.close(); });
     $('notifications-read').addEventListener('click', function () { markNotificationsRead(notificationState.items); });
