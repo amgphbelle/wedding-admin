@@ -257,7 +257,10 @@
           answers.get(guest.name).push(guest.attending);
         });
         invitation.invited.forEach(function (name, index) {
-          var assigned = (invitation.invitedCategories || [])[index] || '';
+          var slot = (invitation.invitedSlots || [])[index];
+          var id = JSON.stringify([invitation.code, slot, name]);
+          var edit = categoryEdits.get(id);
+          var assigned = edit && edit.pending ? edit.category : ((invitation.invitedCategories || [])[index] || '');
           var key = assigned.toLowerCase();
           var group = categories.get(key) || uncategorized;
           var saved = answers.get(name);
@@ -267,7 +270,7 @@
             el('td', { role: 'cell', class: 'guest-list-name', text: name }),
             el('td', { role: 'cell', 'data-label': 'Party Name', text: invitation.party }),
             el('td', { role: 'cell', class: 'guest-list-status', text: response }),
-            guestCategoryCell(invitation, index, name, assigned, categories)
+            guestCategoryCell(invitation.code, slot, name, assigned, categories, id, edit)
           ]));
         });
       });
@@ -289,16 +292,13 @@
     if (!groups.length) $('view-guests').appendChild(el('p', { class: 'meta', text: 'No guest categories or invitations yet.' }));
   }
 
-  function guestCategoryCell(invitation, index, name, assigned, categories) {
-    var slot = (invitation.invitedSlots || [])[index];
+  function guestCategoryCell(code, slot, name, assigned, categories, id, edit) {
     var current = categories.get(assigned.toLowerCase());
     var cell = el('td', { role: 'cell', class: 'guest-category-cell', 'data-label': 'Category' });
     if (!slot) {
       cell.textContent = current ? current.name : 'Uncategorized';
       return cell;
     }
-    var id = JSON.stringify([invitation.code, slot]);
-    var edit = categoryEdits.get(id);
     var options = [el('option', { value: '', text: 'Uncategorized' })];
     categories.forEach(function (group) {
       options.push(el('option', { value: group.name, text: group.name }));
@@ -306,11 +306,11 @@
     if (assigned && !current) options.push(el('option', { value: assigned, text: assigned + ' (unlisted)', disabled: true }));
     var select = el('select', { class: 'invite-category', 'aria-label': 'Category for ' + name,
       disabled: edit && edit.pending, onchange: function () {
-        saveGuestCategory(invitation.code, slot, name, select.value, id);
+        saveGuestCategory(code, slot, name, select.value, id);
       } }, options);
-    select.value = edit && edit.pending ? edit.category : (current ? current.name : assigned);
+    select.value = current ? current.name : assigned;
     cell.append(select, el('span', { class: 'guest-category-status', role: 'status',
-      text: edit ? (edit.pending ? 'Saving…' : edit.error) : '' }));
+      text: edit && edit.error ? edit.error : '' }));
     return cell;
   }
 
@@ -328,7 +328,6 @@
         if (index >= 0 && invitation.invited[index] === name) {
           invitation.invitedCategories[index] = result.category;
         }
-        toast('Guest category saved');
         return;
       }
       var messages = {
