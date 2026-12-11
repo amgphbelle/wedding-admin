@@ -15,6 +15,7 @@
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
+  var invitationGuestFieldId = 0;
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -742,6 +743,21 @@
     var guests = $('invitation-guests');
     if (guests.children.length >= Math.min(6, data.invitationGuestLimit)) return;
     var name = el('input', { name: 'guestName', required: true, maxlength: 150 });
+    var fieldId = 'registration-surname-' + (++invitationGuestFieldId);
+    var lastName = el('input', { id: fieldId, name: 'lastName', maxlength: 150,
+      'aria-describedby': fieldId + '-hint ' + fieldId + '-warning' });
+    var warning = el('p', { id: fieldId + '-warning', class: 'meta surname-warning', role: 'status' });
+    function checkSurname() {
+      var fullName = name.value.trim().replace(/\s+/g, ' ').toLowerCase().split(' ');
+      if (fullName.length > 2 && /^(?:jr\.?|sr\.?|ii|iii|iv|v)$/i.test(fullName[fullName.length - 1])) fullName.pop();
+      var surname = lastName.value.trim().replace(/\s+/g, ' ').toLowerCase();
+      var guestName = fullName.join(' ');
+      warning.textContent = surname && guestName && guestName !== surname && !guestName.endsWith(' ' + surname)
+        ? 'This surname differs from the end of the guest’s name. The registration CSV will use it as entered.' : '';
+    }
+    name.addEventListener('blur', checkSurname);
+    lastName.addEventListener('blur', checkSurname);
+    lastName.addEventListener('input', function () { if (warning.textContent) checkSurname(); });
     var row = el('fieldset', { class: 'invitation-guest' }, [
       el('legend'),
       el('label', {}, ['Guest name', name]),
@@ -752,7 +768,16 @@
       el('label', {}, ['Age group', el('select', { name: 'ageGroup' }, ['Adult', 'Kid', 'Toddler'].map(function (age) {
         return el('option', { value: age.toLowerCase(), text: age });
       }))]),
-      el('label', {}, ['Last name for registration', el('input', { name: 'lastName', maxlength: 150 })]),
+      el('div', { class: 'registration-surname' }, [
+        el('label', { for: fieldId, text: 'Last name for registration' }),
+        el('details', { class: 'surname-help' }, [
+          el('summary', { 'aria-label': 'About the registration surname', text: '?' }),
+          el('p', { class: 'meta', text: 'The registration CSV displays and sorts guests by surname. Common suffixes such as Jr. and III are skipped when choosing a default. Enter a multi-word surname, such as De la Cruz, in full.' })
+        ]),
+        lastName,
+        el('p', { id: fieldId + '-hint', class: 'meta', text: 'Optional. Leave blank to use the last word of the guest’s name for registration.' }),
+        warning
+      ]),
       el('button', { type: 'button', class: 'btn btn-ghost', text: 'Remove guest', onclick: function () {
         row.remove();
         updateInvitationGuestControls();
