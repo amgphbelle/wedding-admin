@@ -39,6 +39,7 @@
   /* ---------------- sign-in ---------------- */
   function signinMessage(t) { $('signin-msg').textContent = t || ''; }
   function showSignin() {
+    setProfileOpen(false);
     $('notifications').close();
     $('settings').close();
     notificationState = null;
@@ -837,6 +838,11 @@
   function closeHistory() { $('history').hidden = true; document.body.classList.remove('no-scroll'); }
 
   /* ---------------- start ---------------- */
+  function setProfileOpen(open) {
+    $('profile-panel').hidden = !open;
+    $('profile-open').setAttribute('aria-expanded', String(open));
+  }
+
   function init() {
     var notifications = $('notifications');
     var settings = $('settings');
@@ -850,6 +856,16 @@
       document.body.classList.add('no-scroll');
     });
     $('settings-close').addEventListener('click', function () { settings.close(); });
+    $('profile-open').addEventListener('click', function () { setProfileOpen($('profile-panel').hidden); });
+    document.addEventListener('click', function (event) {
+      if (!$('profile').contains(event.target)) setProfileOpen(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !$('profile-panel').hidden) {
+        setProfileOpen(false);
+        $('profile-open').focus();
+      }
+    });
     [notifications, settings].forEach(function (dialog) {
       dialog.addEventListener('close', function () {
         if ($('history').hidden && !notifications.open && !settings.open) document.body.classList.remove('no-scroll');
