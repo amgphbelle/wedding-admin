@@ -245,35 +245,33 @@
 
   function renderGuestsByCategory() {
     var categories = new Map((data.guestCategories || []).map(function (name) {
-      return [name.toLowerCase(), { name: name, invitations: [] }];
+      return [name.toLowerCase(), { name: name, rows: [] }];
     }));
-    var uncategorized = { name: 'Uncategorized', invitations: [] };
-    data.invitations.forEach(function (invitation) {
-      var key = (invitation.guestCategory || '').toLowerCase();
-      (categories.get(key) || uncategorized).invitations.push(invitation);
-    });
-    var groups = Array.from(categories.values());
-    if (uncategorized.invitations.length) groups.push(uncategorized);
-    $('view-guests').replaceChildren(...groups.map(function (group) {
-      group.invitations.sort(function (a, b) { return a.party.localeCompare(b.party); });
-      var rows = [];
-      group.invitations.forEach(function (invitation) {
+    var uncategorized = { name: 'Uncategorized', rows: [] };
+    data.invitations.slice().sort(function (a, b) { return a.party.localeCompare(b.party); })
+      .forEach(function (invitation) {
         var answers = new Map();
         (invitation.response ? invitation.response.guests : []).forEach(function (guest) {
           if (!answers.has(guest.name)) answers.set(guest.name, []);
           answers.get(guest.name).push(guest.attending);
         });
-        invitation.invited.forEach(function (name) {
+        invitation.invited.forEach(function (name, index) {
+          var key = ((invitation.invitedCategories || [])[index] || invitation.guestCategory || '').toLowerCase();
+          var group = categories.get(key) || uncategorized;
           var saved = answers.get(name);
           var answer = saved && saved.shift();
           var response = answer === 'yes' ? 'Attending' : answer === 'no' ? 'Declined' : 'Awaiting Reply';
-          rows.push(el('tr', { role: 'row' }, [
+          group.rows.push(el('tr', { role: 'row' }, [
             el('td', { role: 'cell', class: 'guest-list-name', text: name }),
             el('td', { role: 'cell', 'data-label': 'Party Name', text: invitation.party }),
             el('td', { role: 'cell', class: 'guest-list-status', text: response })
           ]));
         });
       });
+    var groups = Array.from(categories.values());
+    if (uncategorized.rows.length) groups.push(uncategorized);
+    $('view-guests').replaceChildren(...groups.map(function (group) {
+      var rows = group.rows;
       return el('section', {}, [
         el('h2', { text: group.name + ' (' + rows.length + ')' }),
         rows.length ? el('table', { role: 'table', class: 'guest-table category-guest-table', 'aria-label': group.name }, [
