@@ -369,6 +369,19 @@
     if (view === 'guests' && !keepGuestRows) renderGuestsByCategory();
   }
 
+  function guestRsvpStatus(invitation, answer) {
+    var text = answer === 'yes' ? 'Attending' : answer === 'no' ? 'Declined'
+      : invitation.deadlineInvalid ? 'Invalid deadline' : invitation.closed ? 'Closed · No reply' : 'Awaiting reply';
+    if (!invitation.active) return { text: answer ? text + ' · Switched off' : 'Switched off', pill: 'off' };
+    return { text: text, pill: answer || 'wait' };
+  }
+
+  function guestRsvpCell(status) {
+    return el('td', { role: 'cell', class: 'guest-list-status' }, [
+      el('span', { class: 'pill pill-' + status.pill, text: status.text })
+    ]);
+  }
+
   function renderGuestsByCategory() {
     var categories = new Map((data.guestCategories || []).map(function (name) {
       return [name.toLowerCase(), { name: name, filter: 'category:' + name.toLowerCase(), rows: [] }];
@@ -399,11 +412,10 @@
             if (answer === 'yes') counts.attending++;
             else if (isAwaitingReply(invitation)) counts.awaiting++;
           }
-          var response = answer === 'yes' ? 'Attending' : answer === 'no' ? 'Declined' : 'Awaiting Reply';
           group.rows.push(el('tr', { role: 'row' }, [
             el('td', { role: 'cell', class: 'guest-list-name', text: name }),
             el('td', { role: 'cell', 'data-label': 'Party Name', text: invitation.party }),
-            el('td', { role: 'cell', class: 'guest-list-status', text: response }),
+            guestRsvpCell(guestRsvpStatus(invitation, answer)),
             guestCategoryCell(invitation.code, slot, name, assigned, categories, id, edit)
           ]));
         });
@@ -448,7 +460,7 @@
       return el('section', {}, [
         el('h2', { text: group.name + ' (' + rows.length + ')' }),
         rows.length ? el('table', { role: 'table', class: 'guest-table category-guest-table', 'aria-label': group.name }, [
-          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'Response', 'Category'].map(function (label) {
+          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'RSVP Status', 'Category'].map(function (label) {
             return el('th', { role: 'columnheader', scope: 'col', text: label });
           }))]),
           el('tbody', { role: 'rowgroup' }, rows)
@@ -594,14 +606,8 @@
         if (category !== 'all' && category !== guest.category) return;
         if ((filter === 'yes' || filter === 'no') && guest.attending !== filter) return;
         if (q && !shared.includes(q) && !guest.name.toLowerCase().includes(q)) return;
-        var status = guest.attending === 'yes' ? 'Attending' : guest.attending === 'no' ? 'Declined'
-          : inv.deadlineInvalid ? 'Invalid deadline' : inv.closed ? 'Closed · No reply' : 'Awaiting reply';
-        var pill = guest.attending || 'wait';
-        if (!inv.active) {
-          status = guest.attending ? status + ' · Switched off' : 'Switched off';
-          pill = 'off';
-        }
-        rows.push({ name: guest.name, party: inv.party, status: status, pill: pill, deadline: invitationDeadline(inv),
+        var status = guestRsvpStatus(inv, guest.attending);
+        rows.push({ name: guest.name, party: inv.party, status: status.text, pill: status.pill, deadline: invitationDeadline(inv),
           cutoff: inv.deadlineInvalid ? NaN : Date.parse(inv.deadlineText ?? data.deadlineText ?? '') });
       });
     });
@@ -640,7 +646,7 @@
           el('td', { role: 'cell', class: 'guest-list-number', text: String(index + 1) }),
           el('td', { role: 'cell', class: 'guest-list-name', text: row.name }),
           el('td', { role: 'cell', 'data-label': 'Party Name', text: row.party }),
-          el('td', { role: 'cell', class: 'guest-list-status' }, [el('span', { class: 'pill pill-' + row.pill, text: row.status })]),
+          guestRsvpCell({ text: row.status, pill: row.pill }),
           el('td', { role: 'cell', 'data-label': 'RSVP deadline', text: row.deadline })
         ]);
       }))
