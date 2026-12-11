@@ -182,6 +182,11 @@ blockquote { margin: 0; padding: 8px 12px; background: #FBF6F4; border-left: 2px
 .guest-table td { border-top: 1px solid var(--line); }
 .guest-table .pill { display: inline-block; max-width: 100%; }
 .guest-list-name { font-weight: 600; }
+.category-guest-list { list-style: none; margin: 0; padding: 0; }
+.category-guest-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .category-guest-list li { grid-template-columns: minmax(0, 1fr); }
+}
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--ink); color: #fff; padding: 9px 16px;
   border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
