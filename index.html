@@ -213,20 +213,24 @@
         <h2 id="invitation-title">New invitation</h2>
         <button type="button" class="modal-close" id="invitation-close" aria-label="Close new invitation">×</button>
       </div>
+      <div id="invitation-body">
       <form id="invitation-form">
         <fieldset id="invitation-fields">
           <label>Party name <input name="party" required maxlength="150" autofocus></label>
           <label>RSVP deadline <span class="meta" id="invitation-deadline-default"></span><input type="date" name="deadline"></label>
           <div id="invitation-guests"></div>
-          <button type="button" class="btn btn-ghost" id="invitation-add-guest">Add guest</button>
+          <button type="button" class="btn btn-ghost" id="invitation-add-guest"><span aria-hidden="true">+</span> Add guest</button>
         </fieldset>
-        <button type="submit" class="btn" id="invitation-submit">Create invitation</button>
       </form>
       <div id="invitation-result" hidden>
         <label>Invitation link <input id="invitation-link" type="url" readonly></label>
         <button type="button" class="btn" id="invitation-copy">Copy invitation link</button>
       </div>
-      <p class="meta" id="invitation-status" role="status"></p>
+      </div>
+      <div class="invitation-footer">
+        <button type="submit" form="invitation-form" class="btn" id="invitation-submit">Create invitation</button>
+        <p class="meta" id="invitation-status" role="status"></p>
+      </div>
     </dialog>
     <div id="history" class="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="history-title">
