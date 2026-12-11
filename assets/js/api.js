@@ -28,6 +28,9 @@
     renameGuest: function (token, code, oldName, newName) {
       return post({ action: 'renameGuest', token: token, code: code, oldName: oldName, newName: newName });
     },
+    setGuestCategory: function (token, code, slot, name, category) {
+      return post({ action: 'setGuestCategory', token: token, code: code, slot: slot, name: name, category: category });
+    },
     activity: function (token, code) { return post({ action: 'activity', token: token, code: code || '' }); },
     seating: function (token, plan) {
       return post(Object.assign({ action: 'seating', token: token }, plan));
@@ -108,9 +111,20 @@
           if (r) { st.responded++; r.guests.forEach(function (g) { if (g.attending === 'yes') st.attending++; else st.declined++; }); }
           else st.awaiting += inv.guests.length;
         }
-        return { code: inv.code, party: inv.party, active: inv.active !== false, invited: inv.guests.slice(), response: r, visits: (s.visits || {})[inv.code] || null };
+        return { code: inv.code, party: inv.party, active: inv.active !== false, invited: inv.guests.slice(),
+          invitedSlots: inv.guests.map(function (_, index) { return String(index + 1); }),
+          invitedCategories: inv.invitedCategories || [], response: r, visits: (s.visits || {})[inv.code] || null };
       });
-      return later({ ok: true, admin: 'demo@example.com', couple: s.couple || window.WEDDING_DEMO_DATA.couple, stats: st, invitations: list, siteUrl: CFG.siteUrl || '../wedding-site/index.html', deadline: s.deadline, deadlineText: s.deadlineText, closed: false, generated: new Date().toISOString() });
+      return later({ ok: true, admin: 'demo@example.com', couple: s.couple || window.WEDDING_DEMO_DATA.couple, stats: st, invitations: list, guestCategories: s.guestCategories || ['Family', 'Friends'], siteUrl: CFG.siteUrl || '../wedding-site/index.html', deadline: s.deadline, deadlineText: s.deadlineText, closed: false, generated: new Date().toISOString() });
+    },
+    setGuestCategory: function (token, code, slot, name, category) {
+      var s = load(), index = Number(slot) - 1;
+      var invitation = s.invitations.find(function (inv) { return inv.code === code; });
+      if (!invitation || invitation.guests[index] !== name) return later({ ok: false, error: 'guest_changed' });
+      invitation.invitedCategories = invitation.invitedCategories || [];
+      invitation.invitedCategories[index] = category;
+      save(s);
+      return later({ ok: true, category: category });
     },
     seating: function (token, plan) {
       var s = load();

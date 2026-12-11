@@ -11,6 +11,7 @@
   var activity = null, feedFilter = 'all', feedQuery = '', view = 'responses';
   var seating;
   var pushSdk, pushLoading = false;
+  var categoryEdits = new Map();
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -256,7 +257,8 @@
           answers.get(guest.name).push(guest.attending);
         });
         invitation.invited.forEach(function (name, index) {
-          var key = ((invitation.invitedCategories || [])[index] || invitation.guestCategory || '').toLowerCase();
+          var assigned = (invitation.invitedCategories || [])[index] || '';
+          var key = assigned.toLowerCase();
           var group = categories.get(key) || uncategorized;
           var saved = answers.get(name);
           var answer = saved && saved.shift();
@@ -264,7 +266,8 @@
           group.rows.push(el('tr', { role: 'row' }, [
             el('td', { role: 'cell', class: 'guest-list-name', text: name }),
             el('td', { role: 'cell', 'data-label': 'Party Name', text: invitation.party }),
-            el('td', { role: 'cell', class: 'guest-list-status', text: response })
+            el('td', { role: 'cell', class: 'guest-list-status', text: response }),
+            guestCategoryCell(invitation, index, name, assigned, categories)
           ]));
         });
       });
@@ -275,15 +278,76 @@
       return el('section', {}, [
         el('h2', { text: group.name + ' (' + rows.length + ')' }),
         rows.length ? el('table', { role: 'table', class: 'guest-table category-guest-table', 'aria-label': group.name }, [
-          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'Response'].map(function (label) {
+          el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, ['Guest Name', 'Party Name', 'Response', 'Category'].map(function (label) {
             return el('th', { role: 'columnheader', scope: 'col', text: label });
           }))]),
           el('tbody', { role: 'rowgroup' }, rows)
         ]) :
-          el('p', { class: 'meta', text: 'No invitations in this category.' })
+          el('p', { class: 'meta', text: 'No guests in this category.' })
       ]);
     }));
     if (!groups.length) $('view-guests').appendChild(el('p', { class: 'meta', text: 'No guest categories or invitations yet.' }));
+  }
+
+  function guestCategoryCell(invitation, index, name, assigned, categories) {
+    var slot = (invitation.invitedSlots || [])[index];
+    var current = categories.get(assigned.toLowerCase());
+    var cell = el('td', { role: 'cell', class: 'guest-category-cell', 'data-label': 'Category' });
+    if (!slot) {
+      cell.textContent = current ? current.name : 'Uncategorized';
+      return cell;
+    }
+    var id = JSON.stringify([invitation.code, slot]);
+    var edit = categoryEdits.get(id);
+    var options = [el('option', { value: '', text: 'Uncategorized' })];
+    categories.forEach(function (group) {
+      options.push(el('option', { value: group.name, text: group.name }));
+    });
+    if (assigned && !current) options.push(el('option', { value: assigned, text: assigned + ' (unlisted)', disabled: true }));
+    var select = el('select', { class: 'invite-category', 'aria-label': 'Category for ' + name,
+      disabled: edit && edit.pending, onchange: function () {
+        saveGuestCategory(invitation.code, slot, name, select.value, id);
+      } }, options);
+    select.value = edit && edit.pending ? edit.category : (current ? current.name : assigned);
+    cell.append(select, el('span', { class: 'guest-category-status', role: 'status',
+      text: edit ? (edit.pending ? 'Saving…' : edit.error) : '' }));
+    return cell;
+  }
+
+  async function saveGuestCategory(code, slot, name, category, id) {
+    var currentToken = token();
+    var edit = { pending: true, category: category };
+    categoryEdits.set(id, edit);
+    renderGuestsByCategory();
+    try {
+      var result = await API.setGuestCategory(currentToken, code, slot, name, category);
+      if (token() !== currentToken) return;
+      if (result.ok) {
+        var invitation = data.invitations.find(function (item) { return item.code === code; });
+        var index = invitation ? (invitation.invitedSlots || []).indexOf(slot) : -1;
+        if (index >= 0 && invitation.invited[index] === name) {
+          invitation.invitedCategories[index] = result.category;
+        }
+        toast('Guest category saved');
+        return;
+      }
+      var messages = {
+        busy: 'The dashboard is busy. Try again.',
+        guest_changed: 'This guest changed. Refresh the dashboard and try again.',
+        bad_category: 'This category is no longer available. Refresh the dashboard.',
+        category_setup_required: 'Run Wedding → Set up guest categories in Sheets.',
+        unknown_action: 'Deploy the updated Apps Script to edit categories.',
+        signin_required: 'Sign in again to edit categories.',
+        token_expired: 'Sign in again to edit categories.'
+      };
+      edit.error = messages[result.error] || 'Couldn’t confirm the category was saved. Refresh to check.';
+    } catch (error) {
+      edit.error = 'Couldn’t confirm the category was saved. Refresh to check.';
+    } finally {
+      edit.pending = false;
+      if (!edit.error || token() !== currentToken) categoryEdits.delete(id);
+      if (token() === currentToken && view === 'guests') renderGuestsByCategory();
+    }
   }
 
   function renderList() {
