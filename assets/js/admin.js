@@ -12,7 +12,6 @@
   var seating;
   var pushSdk, pushLoading = false;
   var categoryEdits = new Map();
-  var guestCategoryFilter = '';
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -315,28 +314,20 @@
       ]);
     }));
     var filter = $('guest-category-filter');
-    var options = [{ filter: '', name: 'All' }].concat(groups, uncategorized);
-    if (!options.some(function (option) { return option.filter === guestCategoryFilter; })) guestCategoryFilter = '';
-    if (options.length !== filter.children.length || options.some(function (option, index) {
-      return option.filter !== filter.children[index].dataset.guestCategory || option.name !== filter.children[index].textContent;
+    var selected = filter.value;
+    var options = [{ filter: '', name: 'All categories' }].concat(groups, uncategorized);
+    if (options.length !== filter.options.length || options.some(function (option, index) {
+      return option.filter !== filter.options[index].value || option.name !== filter.options[index].text;
     })) {
       filter.replaceChildren(...options.map(function (option) {
-        return el('button', { type: 'button', class: 'chip', text: option.name,
-          'data-guest-category': option.filter, onclick: function () {
-            guestCategoryFilter = option.filter;
-            renderGuestsByCategory();
-          } });
+        return el('option', { value: option.filter, text: option.name });
       }));
+      filter.value = options.some(function (option) { return option.filter === selected; }) ? selected : '';
     }
-    Array.from(filter.children).forEach(function (button) {
-      var active = button.dataset.guestCategory === guestCategoryFilter;
-      button.classList.toggle('is-on', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-    if (uncategorized.rows.length || guestCategoryFilter === uncategorized.filter) groups.push(uncategorized);
+    if (uncategorized.rows.length || filter.value === uncategorized.filter) groups.push(uncategorized);
     var container = $('guest-category-groups');
     container.replaceChildren(...groups.filter(function (group) {
-      return !guestCategoryFilter || guestCategoryFilter === group.filter;
+      return !filter.value || filter.value === group.filter;
     }).map(function (group) {
       var rows = group.rows.sort(function (a, b) {
         return a.cells[0].textContent.localeCompare(b.cells[0].textContent, undefined, { sensitivity: 'base' });
@@ -355,6 +346,8 @@
     if (!groups.length) container.appendChild(el('p', { class: 'meta', text: 'No guest categories or invitations yet.' }));
   }
 
+
+  $('guest-category-filter').addEventListener('change', renderGuestsByCategory);
 
   function guestCategoryCell(code, slot, name, assigned, categories, id, edit) {
     var current = categories.get(assigned.toLowerCase());
