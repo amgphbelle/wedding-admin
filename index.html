@@ -25,8 +25,15 @@
       <button type="button" class="btn btn-ghost topbar-icon" id="settings-open" aria-label="Settings" aria-haspopup="dialog">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.5 1.4.8 2.5-.7 2 3.4-1.9 1.8v2.4l1.9 1.8-2 3.4-2.5-.7-1.4.8L14 21h-4l-.6-2.5-1.4-.8-2.5.7-2-3.4 1.9-1.8v-2.4L3.5 9l2-3.4 2.5.7 1.4-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
-      <span id="who-email"></span>
-      <button type="button" class="link" id="signout">Sign out</button>
+      <div class="profile" id="profile">
+        <button type="button" class="btn btn-ghost topbar-icon" id="profile-open" aria-label="Account" aria-expanded="false" aria-controls="profile-panel">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+        </button>
+        <div class="profile-panel" id="profile-panel" hidden>
+          <p id="who-email"></p>
+          <button type="button" class="btn btn-ghost" id="signout">Sign out</button>
+        </div>
+      </div>
     </div>
   </header>
 
