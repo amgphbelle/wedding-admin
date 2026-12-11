@@ -162,7 +162,9 @@ window.createSeatingPlanner = function (api, token, el) {
     drawing.setAttribute('transform', landscape ? 'translate(1402 0) rotate(90)' : '');
     drawing.querySelectorAll('text').forEach(function (label) {
       var center = label.getAttribute('x') + ' ' + label.getAttribute('y');
-      label.setAttribute('transform', landscape ? 'rotate(-90 ' + center + ')' : '');
+      var offset = label.dataset.landscapeOffset;
+      var shift = offset ? 'translate(' + offset + ') ' : '';
+      label.setAttribute('transform', landscape ? shift + 'rotate(-90 ' + center + ')' : '');
     });
     map.style.setProperty('--chair-width', landscape ? (3.5 * portraitWidth / portraitHeight) + '%' : '3.5%');
     seats.forEach(function (seat) {
