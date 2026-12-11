@@ -61,10 +61,10 @@
 
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search names, codes, messages…" aria-label="Search">
-        <select id="invite-category" class="invite-category" aria-label="Invitation category">
+        <select id="invite-category" class="invite-category" aria-label="Guest type">
           <option value="all">All categories</option>
-          <option value="regular">Regular invites</option>
-          <option value="courtesy">Courtesy invites</option>
+          <option value="regular">Regular guests</option>
+          <option value="courtesy">Courtesy guests</option>
         </select>
         <div class="layout-toggle" role="group" aria-label="Response layout">
           <button type="button" class="chip is-on" data-layout="cards" aria-pressed="true">Cards</button>
@@ -97,7 +97,14 @@
         <p class="count" id="feed-count"></p>
         <div id="feed" class="feed"></div>
       </div>
-      <section id="view-guests" aria-label="Guests by category" hidden></section>
+      <section id="view-guests" aria-label="Guests by category" hidden>
+        <div id="guest-stats" class="stats" aria-label="Guest totals"></div>
+        <div class="toolbar">
+          <label for="guest-category-filter">Category</label>
+          <select id="guest-category-filter" class="invite-category"></select>
+        </div>
+        <div id="guest-category-groups"></div>
+      </section>
       <section id="view-seating" class="seating" aria-label="Reception seating plan" hidden>
         <div class="seating-toolbar">
           <p id="seating-count"></p>
