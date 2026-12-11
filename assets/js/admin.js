@@ -258,7 +258,12 @@
       group.invitations.sort(function (a, b) { return a.party.localeCompare(b.party); });
       return el('section', {}, [
         el('h2', { text: group.name }),
-        group.invitations.length ? el('div', { class: 'list' }, group.invitations.map(card)) :
+        group.invitations.length ? el('ul', { class: 'category-guest-list' }, group.invitations.map(function (invitation) {
+          return el('li', {}, [
+            el('strong', { text: invitation.party }),
+            el('span', { text: invitation.invited.join(', ') })
+          ]);
+        })) :
           el('p', { class: 'meta', text: 'No invitations in this category.' })
       ]);
     }));
