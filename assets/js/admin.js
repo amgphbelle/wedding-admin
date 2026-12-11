@@ -618,10 +618,11 @@
       if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
       return guestSortDirection * (a.cutoff - b.cutoff);
     });
-    var headings = [['name', 'Guest name'], ['party', 'Party Name'], ['status', 'RSVP status'], ['cutoff', 'RSVP deadline']];
+    var headings = [[null, 'No.'], ['name', 'Guest name'], ['party', 'Party Name'], ['status', 'RSVP status'], ['cutoff', 'RSVP deadline']];
     $('guest-list').replaceChildren(el('table', { role: 'table', class: 'guest-table', 'aria-label': 'Guest RSVP list' }, [
       el('thead', { role: 'rowgroup' }, [el('tr', { role: 'row' }, headings.map(function (heading) {
         var key = heading[0], active = key === guestSort;
+        if (!key) return el('th', { role: 'columnheader', scope: 'col', class: 'guest-list-number', text: heading[1] });
         var direction = guestSortDirection === 1 ? 'ascending' : 'descending';
         return el('th', { role: 'columnheader', scope: 'col', 'aria-sort': active ? direction : null }, [
           el('button', { type: 'button', class: 'guest-sort', 'data-sort': key, onclick: function () {
@@ -634,8 +635,9 @@
           ])
         ]);
       }))]),
-      el('tbody', { role: 'rowgroup' }, rows.map(function (row) {
+      el('tbody', { role: 'rowgroup' }, rows.map(function (row, index) {
         return el('tr', { role: 'row' }, [
+          el('td', { role: 'cell', class: 'guest-list-number', text: String(index + 1) }),
           el('td', { role: 'cell', class: 'guest-list-name', text: row.name }),
           el('td', { role: 'cell', 'data-label': 'Party Name', text: row.party }),
           el('td', { role: 'cell', class: 'guest-list-status' }, [el('span', { class: 'pill pill-' + row.pill, text: row.status })]),
