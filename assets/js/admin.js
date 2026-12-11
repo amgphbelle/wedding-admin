@@ -731,7 +731,7 @@
 
   function updateInvitationGuestControls() {
     var rows = $('invitation-guests').children;
-    $('invitation-add-guest').disabled = rows.length >= data.invitationGuestLimit;
+    $('invitation-add-guest').disabled = rows.length >= Math.min(6, data.invitationGuestLimit);
     Array.from(rows).forEach(function (row, index) {
       row.querySelector('legend').textContent = 'Guest ' + (index + 1);
       row.querySelector('button').hidden = rows.length === 1;
@@ -740,7 +740,7 @@
 
   function addInvitationGuest() {
     var guests = $('invitation-guests');
-    if (guests.children.length >= data.invitationGuestLimit) return;
+    if (guests.children.length >= Math.min(6, data.invitationGuestLimit)) return;
     var name = el('input', { name: 'guestName', required: true, maxlength: 150 });
     var row = el('fieldset', { class: 'invitation-guest' }, [
       el('legend'),
@@ -768,6 +768,7 @@
     if (!invitationDraft) {
       $('invitation-form').reset();
       $('invitation-form').hidden = false;
+      $('invitation-submit').hidden = false;
       $('invitation-result').hidden = true;
       $('invitation-fields').disabled = !data.invitationGuestLimit;
       $('invitation-submit').disabled = !data.invitationGuestLimit;
@@ -779,7 +780,23 @@
       addInvitationGuest();
     }
     $('invitation-dialog').showModal();
+    if (!invitationDraft) $('invitation-body').scrollTop = 0;
     document.body.classList.add('no-scroll');
+  }
+
+  function closeInvitationForm() {
+    if (invitationSaving) return;
+    var form = $('invitation-form');
+    var changed = !form.hidden && ($('invitation-guests').children.length > 1 ||
+      Array.from(form.querySelectorAll('input, select')).some(function (field) {
+        return field.value !== (field.name === 'ageGroup' ? 'adult' : '');
+      }));
+    var message = invitationDraft
+      ? 'Discard this form? The invitation may already be saved. Check Responses before creating it again.'
+      : 'Discard your changes to this invitation?';
+    if ((changed || invitationDraft) && !window.confirm(message)) return;
+    invitationDraft = null;
+    $('invitation-dialog').close();
   }
 
   async function createInvitation(event) {
@@ -794,6 +811,11 @@
       });
       if (!party || guests.some(function (guest) { return !guest.name; })) {
         $('invitation-status').textContent = 'Enter a party name and a name for each guest.';
+        var invalid = !party ? form.elements.party : Array.from(form.querySelectorAll('[name=guestName]')).find(function (input) {
+          return !input.value.trim();
+        });
+        invalid.focus();
+        invalid.scrollIntoView({ block: 'nearest' });
         return;
       }
       invitationDraft = { requestId: crypto.randomUUID(), party: party, deadline: form.elements.deadline.value, guests: guests };
@@ -807,6 +829,7 @@
       if (result.ok) {
         invitationDraft = null;
         form.hidden = true;
+        $('invitation-submit').hidden = true;
         $('invitation-link').value = result.url;
         $('invitation-result').hidden = false;
         $('invitation-status').textContent = 'Invitation created.';
@@ -992,8 +1015,23 @@
       if (name) name.focus();
     });
     $('invitation-form').addEventListener('submit', createInvitation);
-    $('invitation-close').addEventListener('click', function () { invitationDialog.close(); });
-    invitationDialog.addEventListener('cancel', function (event) { if (invitationSaving) event.preventDefault(); });
+    $('invitation-close').addEventListener('click', closeInvitationForm);
+    invitationDialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      closeInvitationForm();
+    });
+    var startedOutside = false;
+    function isInvitationBackdrop(event) {
+      if (event.target !== invitationDialog) return false;
+      var bounds = invitationDialog.getBoundingClientRect();
+      return event.clientX < bounds.left || event.clientX >= bounds.right ||
+        event.clientY < bounds.top || event.clientY >= bounds.bottom;
+    }
+    invitationDialog.addEventListener('pointerdown', function (event) { startedOutside = isInvitationBackdrop(event); });
+    invitationDialog.addEventListener('click', function (event) {
+      if (startedOutside && isInvitationBackdrop(event)) closeInvitationForm();
+      startedOutside = false;
+    });
     invitationDialog.addEventListener('close', function () { document.body.classList.remove('no-scroll'); });
     $('invitation-copy').addEventListener('click', async function () {
       var input = $('invitation-link');
