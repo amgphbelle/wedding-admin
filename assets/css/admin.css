@@ -121,6 +121,16 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .modal-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 4px; }
 .modal-head h2 { font-family: var(--serif); font-size: 26px; margin: 0; color: var(--burgundy); }
 .modal-close { font-size: 30px; line-height: 1; background: none; border: 0; cursor: pointer; color: var(--muted); }
+#notifications-open { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; }
+#notifications-badge { background: var(--burgundy); color: white; border-radius: 999px; padding: 1px 6px; font-size: 12px; }
+#notifications { color: var(--ink); width: min(540px, calc(100% - 32px)); max-height: calc(100% - 32px); border-radius: 12px; }
+#notifications::backdrop { background: rgba(40, 20, 24, .45); }
+.notification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+#notifications-list { list-style: none; padding: 0; margin: 0; }
+#notifications-list li { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+#notifications-list li p { margin: 4px 0; }
+.notification-unread { color: var(--burgundy); font-size: 13px; margin-inline-start: 8px; }
+.notification-push { border-top: 1px solid var(--line); padding-top: 12px; }
 .no-scroll { overflow: hidden; }
 .head-actions, .foot-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .head-actions .btn, .foot-actions .btn { display: inline-flex; align-items: center; border-radius: 8px; text-decoration: none; }
