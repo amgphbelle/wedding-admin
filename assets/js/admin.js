@@ -240,6 +240,29 @@
     $('progress-bar').style.width = pct + '%';
     $('progress-label').textContent = pct + '% (' + s.responded + ' of ' + s.invitations + ' replied)';
     renderList();
+    if (view === 'guests') renderGuestsByCategory();
+  }
+
+  function renderGuestsByCategory() {
+    var categories = new Map((data.guestCategories || []).map(function (name) {
+      return [name.toLowerCase(), { name: name, invitations: [] }];
+    }));
+    var uncategorized = { name: 'Uncategorized', invitations: [] };
+    data.invitations.forEach(function (invitation) {
+      var key = (invitation.guestCategory || '').toLowerCase();
+      (categories.get(key) || uncategorized).invitations.push(invitation);
+    });
+    var groups = Array.from(categories.values());
+    if (uncategorized.invitations.length) groups.push(uncategorized);
+    $('view-guests').replaceChildren(...groups.map(function (group) {
+      group.invitations.sort(function (a, b) { return a.party.localeCompare(b.party); });
+      return el('section', {}, [
+        el('h2', { text: group.name }),
+        group.invitations.length ? el('div', { class: 'list' }, group.invitations.map(card)) :
+          el('p', { class: 'meta', text: 'No invitations in this category.' })
+      ]);
+    }));
+    if (!groups.length) $('view-guests').appendChild(el('p', { class: 'meta', text: 'No guest categories or invitations yet.' }));
   }
 
   function renderList() {
@@ -351,7 +374,7 @@
     var st = statusOf(inv), r = inv.response;
     var guests = (r ? r.guests : inv.invited.map(function (n) { return { name: n, attending: '' }; })).map(function (g) {
       var cls = g.attending === 'yes' ? 'g-yes' : g.attending === 'no' ? 'g-no' : 'g-wait';
-      if ((filter === 'yes' || filter === 'no') && g.attending !== filter) cls += ' g-dim';
+      if (view === 'responses' && (filter === 'yes' || filter === 'no') && g.attending !== filter) cls += ' g-dim';
       var mark = g.attending === 'yes' ? '✓' : g.attending === 'no' ? '✕' : '…';
       return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name }),
         el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' }),
@@ -479,10 +502,12 @@
       b.setAttribute('aria-pressed', String(active));
     });
     $('view-responses').hidden = v !== 'responses';
+    $('view-guests').hidden = v !== 'guests';
     $('view-activity').hidden = v !== 'activity';
     $('view-seating').hidden = v !== 'seating';
     $('csv').hidden = v !== 'responses';
     if (v === 'activity') loadActivity();
+    if (v === 'guests' && data) renderGuestsByCategory();
     if (v === 'seating') seating.open();
   }
 
