@@ -35,8 +35,10 @@
       <div class="dash-head">
         <h1>RSVP Dashboard</h1>
         <div class="head-actions">
-          <button type="button" class="btn btn-ghost" id="enable-push" hidden>Enable push notifications</button>
-          <button type="button" class="btn btn-ghost" id="disable-push" hidden>Disable push notifications</button>
+          <button type="button" class="btn btn-ghost" id="notifications-open" aria-label="Notifications" aria-haspopup="dialog">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            <span id="notifications-badge" hidden></span>
+          </button>
           <button type="button" class="btn btn-ghost" id="refresh">Refresh</button>
           <button type="button" class="btn" id="csv">Download CSV</button>
         </div>
@@ -167,6 +169,23 @@
       </section>
     </section>
 
+    <dialog id="notifications" class="modal-card" aria-labelledby="notifications-title">
+      <div class="modal-head">
+        <h2 id="notifications-title">Notifications</h2>
+        <button type="button" class="modal-close" id="notifications-close" aria-label="Close notifications" autofocus>×</button>
+      </div>
+      <div class="notification-actions">
+        <button type="button" class="btn btn-ghost" id="notifications-read" disabled>Mark all as read</button>
+        <button type="button" class="btn btn-ghost" id="notifications-retry" hidden>Retry</button>
+      </div>
+      <p id="notifications-status" class="meta" role="status"></p>
+      <ul id="notifications-list"></ul>
+      <div class="notification-actions notification-push">
+        <button type="button" class="btn btn-ghost" id="enable-push" hidden>Enable push notifications</button>
+        <button type="button" class="btn btn-ghost" id="disable-push" hidden>Disable push notifications</button>
+        <p class="meta" id="notification-push-status" role="status"></p>
+      </div>
+    </dialog>
     <div id="history" class="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="history-title">
         <div class="modal-head">
