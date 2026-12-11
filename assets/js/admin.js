@@ -309,9 +309,22 @@
         saveGuestCategory(code, slot, name, select.value, id);
       } }, options);
     select.value = current ? current.name : assigned;
+    if (edit) edit.select = select;
     cell.append(select, el('span', { class: 'guest-category-status', role: 'status',
       text: edit && edit.error ? edit.error : '' }));
     return cell;
+  }
+
+  function showGuestCategoryError(edit, currentToken) {
+    if (token() !== currentToken || view !== 'guests' || !edit.select.disabled) return;
+    var focused = document.activeElement;
+    if (focused && focused.matches('#view-guests .guest-category-cell select')) {
+      focused.addEventListener('blur', function () {
+        setTimeout(function () { showGuestCategoryError(edit, currentToken); }, 0);
+      }, { once: true });
+      return;
+    }
+    renderGuestsByCategory();
   }
 
   async function saveGuestCategory(code, slot, name, category, id) {
@@ -344,8 +357,14 @@
       edit.error = 'Couldn’t confirm the category was saved. Refresh to check.';
     } finally {
       edit.pending = false;
-      if (!edit.error || token() !== currentToken) categoryEdits.delete(id);
-      if (token() === currentToken && view === 'guests') renderGuestsByCategory();
+      if (token() !== currentToken) {
+        if (categoryEdits.get(id) === edit) categoryEdits.delete(id);
+      } else if (edit.error) {
+        showGuestCategoryError(edit, currentToken);
+      } else {
+        categoryEdits.delete(id);
+        edit.select.disabled = false;
+      }
     }
   }
 
