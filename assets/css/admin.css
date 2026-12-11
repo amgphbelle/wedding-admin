@@ -21,9 +21,10 @@ a { color: var(--burgundy); }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 21px; font-weight: 600; color: var(--burgundy); letter-spacing: .04em; }
 .who { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 14px; min-width: 0; }
 .profile { position: relative; flex-shrink: 0; }
-.profile-panel { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; width: min(280px, calc(100vw - 24px)); background: var(--card); border: 1px solid var(--frame); border-radius: 12px; padding: 12px; box-shadow: 0 12px 28px rgba(40, 20, 24, .16); }
-.profile-panel p { margin: 0 0 10px; overflow-wrap: anywhere; }
-.profile-panel .btn { width: 100%; min-height: 44px; }
+.topbar-panel { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 12px; width: min(320px, calc(100vw - 24px)); color: var(--ink); background: var(--card); border: 1px solid var(--frame); border-radius: 12px; padding: 12px; box-shadow: 0 12px 28px rgba(40, 20, 24, .16); }
+#profile-panel { inset-inline-end: 0; width: min(280px, calc(100vw - 24px)); }
+#profile-panel p { margin: 0 0 10px; overflow-wrap: anywhere; }
+#profile-panel .btn { width: 100%; min-height: 44px; }
 
 main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 64px; }
 
@@ -126,10 +127,11 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .modal-close { font-size: 30px; line-height: 1; background: none; border: 0; cursor: pointer; color: var(--muted); }
 .topbar-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; }
 #notifications-badge { position: absolute; top: -4px; right: -4px; background: var(--burgundy); color: white; border-radius: 999px; padding: 1px 5px; font-size: 11px; }
-#notifications, #settings { color: var(--ink); width: min(540px, calc(100% - 32px)); max-height: calc(100% - 32px); border-radius: 12px; }
-#notifications::backdrop, #settings::backdrop { background: rgba(40, 20, 24, .45); }
+#notifications { width: min(460px, calc(100vw - 24px)); grid-template-rows: auto auto auto minmax(0, 1fr); max-height: calc(100dvh - 100px); }
+#notifications:not([hidden]) { display: grid; }
+#settings { max-height: calc(100dvh - 100px); overflow: auto; }
 .notification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
-#notifications-list { list-style: none; padding: 0; margin: 0; }
+#notifications-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
 #notifications-list li { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
 #notifications-list li p { margin: 4px 0; }
 .notification-unread { color: var(--burgundy); font-size: 13px; margin-inline-start: 8px; }
