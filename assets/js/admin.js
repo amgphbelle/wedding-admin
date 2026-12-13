@@ -826,6 +826,7 @@
   }
 
   function openInvitationForm() {
+    setInvitationDiscard(false);
     if (!invitationDraft) {
       $('invitation-form').reset();
       $('invitation-form').hidden = false;
@@ -859,17 +860,32 @@
       Array.from(form.querySelectorAll('input, select')).some(function (field) {
         return field.value !== (field.name === 'ageGroup' ? 'adult' : '');
       }));
-    var message = invitationDraft
-      ? 'Discard this form? The invitation may already be saved. Check Responses before creating it again.'
-      : 'Discard your changes to this invitation?';
-    if ((changed || invitationDraft) && !window.confirm(message)) return;
+    if (changed || invitationDraft) {
+      setInvitationDiscard(true);
+      $('invitation-keep').focus();
+      return;
+    }
+    discardInvitation();
+  }
+
+  function setInvitationDiscard(open) {
+    $('invitation-discard').hidden = !open;
+    $('invitation-body').inert = open;
+    $('invitation-submit').hidden = open || $('invitation-form').hidden;
+    $('invitation-status').hidden = open;
+    if (open) $('invitation-discard-message').textContent = invitationDraft
+      ? 'The invitation may already be saved. Check Responses before creating it again.'
+      : 'The details you entered will be lost.';
+  }
+
+  function discardInvitation() {
     invitationDraft = null;
     $('invitation-dialog').close();
   }
 
   async function createInvitation(event) {
     event.preventDefault();
-    if (invitationSaving) return;
+    if (invitationSaving || !$('invitation-discard').hidden) return;
     var form = event.currentTarget, currentToken = token();
     if (!invitationDraft) {
       var party = form.elements.party.value.trim();
@@ -1113,6 +1129,11 @@
       if (name) name.focus();
     });
     $('invitation-form').addEventListener('submit', createInvitation);
+    $('invitation-keep').addEventListener('click', function () {
+      setInvitationDiscard(false);
+      $('invitation-close').focus();
+    });
+    $('invitation-discard-confirm').addEventListener('click', discardInvitation);
     bindFormDialog(invitationDialog, $('invitation-close'), closeInvitationForm);
     bindFormDialog($('edit-name-dialog'), $('edit-name-close'), closeNameEdit);
     $('edit-name-form').addEventListener('submit', saveGuestName);
