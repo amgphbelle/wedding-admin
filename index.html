@@ -221,12 +221,12 @@
       </section>
     </section>
 
-    <dialog id="invitation-dialog" class="modal-card" aria-labelledby="invitation-title">
+    <dialog id="invitation-dialog" class="modal-card admin-form-dialog" aria-labelledby="invitation-title">
       <div class="modal-head">
         <h2 id="invitation-title">New invitation</h2>
         <button type="button" class="modal-close" id="invitation-close" aria-label="Close new invitation">×</button>
       </div>
-      <div id="invitation-body">
+      <div id="invitation-body" class="admin-form-body">
       <form id="invitation-form">
         <fieldset id="invitation-fields">
           <label>Party name <input name="party" required maxlength="150" autofocus></label>
@@ -243,6 +243,19 @@
       <div class="invitation-footer">
         <button type="submit" form="invitation-form" class="btn" id="invitation-submit">Create invitation</button>
         <p class="meta" id="invitation-status" role="status"></p>
+      </div>
+    </dialog>
+    <dialog id="edit-name-dialog" class="modal-card admin-form-dialog" aria-labelledby="edit-name-title">
+      <div class="modal-head">
+        <h2 id="edit-name-title">Edit guest name</h2>
+        <button type="button" class="modal-close" id="edit-name-close" aria-label="Close edit guest name">×</button>
+      </div>
+      <form id="edit-name-form" class="admin-form-body">
+        <label>Guest name <input id="edit-name-input" required maxlength="150" autofocus></label>
+      </form>
+      <div class="invitation-footer">
+        <button type="submit" form="edit-name-form" class="btn" id="edit-name-submit">Save name</button>
+        <p class="meta" id="edit-name-status" role="status"></p>
       </div>
     </dialog>
     <div id="history" class="modal" hidden>
