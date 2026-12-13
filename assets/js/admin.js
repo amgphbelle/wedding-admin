@@ -837,12 +837,19 @@
       $('invitation-status').textContent = data.invitationGuestLimit ? '' :
         'Deploy the updated Apps Script and check that Guests has at least one guest name column.';
       $('invitation-deadline-default').textContent = data.deadlineText ? 'Default: ' + data.deadlineText : 'Uses the default when left blank.';
+      setInvitationDeadlineBounds(data.invitationDeadlineBounds);
       $('invitation-guests').replaceChildren();
       addInvitationGuest();
     }
     $('invitation-dialog').showModal();
     if (!invitationDraft) $('invitation-body').scrollTop = 0;
     document.body.classList.add('no-scroll');
+  }
+
+  function setInvitationDeadlineBounds(bounds) {
+    var input = $('invitation-form').elements.deadline;
+    input.min = bounds ? bounds.min : '';
+    input.max = bounds ? bounds.max : '';
   }
 
   function closeInvitationForm() {
@@ -900,7 +907,9 @@
       }
       var messages = {
         bad_invitation: 'Check the party and guest names.',
-        bad_deadline: 'Enter a valid RSVP deadline.',
+        bad_deadline: 'Choose an RSVP deadline from today through the wedding day.',
+        bad_default_deadline: 'The default RSVP deadline is outside the allowed range. Choose a date from today through the wedding day.',
+        wedding_date_required: 'Set a valid Wedding Date in the Settings sheet.',
         bad_category: 'A selected category is no longer available. Refresh and try again.',
         guest_limit: 'This invitation exceeds the guest slots in Sheets.',
         busy: 'The dashboard is busy. Try again.',
@@ -912,6 +921,7 @@
       };
       if (messages[result.error]) {
         invitationDraft = null;
+        if (result.bounds) setInvitationDeadlineBounds(result.bounds);
         $('invitation-status').textContent = messages[result.error];
         return;
       }
