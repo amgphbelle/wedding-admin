@@ -15,6 +15,7 @@
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
+  var editingInvitation, invitationBaseline;
   var nameEdit, nameSaving = false;
   var invitationGuestFieldId = 0;
 
@@ -698,11 +699,13 @@
             ? 'Opened ' + inv.visits.count + (inv.visits.count === 1 ? ' time' : ' times') + ' · last ' + fmtDate(inv.visits.last)
             : 'Not opened yet' })
         ]),
-        url ? el('span', { class: 'foot-actions' }, [
-          el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }),
-          el('button', { type: 'button', class: 'btn btn-ghost', text: 'Copy link', onclick: function () { copy(url); } }),
-          el('a', { class: 'btn', href: previewUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open', title: data.visitPreviewKey ? 'Preview without logging a visit' : 'Open invitation (logs a visit)' })
-        ]) : null
+        el('span', { class: 'foot-actions' }, [
+          API.editInvitation && inv.invitedLastNames ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'Edit invitation',
+            onclick: function () { openInvitationForm(inv); } }) : null,
+          url ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }) : null,
+          url ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'Copy link', onclick: function () { copy(url); } }) : null,
+          url ? el('a', { class: 'btn', href: previewUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open', title: data.visitPreviewKey ? 'Preview without logging a visit' : 'Open invitation (logs a visit)' }) : null
+        ])
       ])
     ]);
   }
@@ -771,13 +774,13 @@
     $('invitation-add-guest').disabled = rows.length >= Math.min(6, data.invitationGuestLimit);
     Array.from(rows).forEach(function (row, index) {
       row.querySelector('legend').textContent = 'Guest ' + (index + 1);
-      row.querySelector('button').hidden = rows.length === 1;
+      row.querySelector('button').hidden = !!editingInvitation || rows.length === 1;
     });
   }
 
-  function addInvitationGuest() {
+  function addInvitationGuest(guest) {
     var guests = $('invitation-guests');
-    if (guests.children.length >= Math.min(6, data.invitationGuestLimit)) return;
+    if (!guest && guests.children.length >= Math.min(6, data.invitationGuestLimit)) return;
     var name = el('input', { name: 'guestName', required: true, maxlength: 150 });
     var fieldId = 'registration-surname-' + (++invitationGuestFieldId);
     var lastName = el('input', { id: fieldId, name: 'lastName', maxlength: 150,
@@ -821,11 +824,24 @@
       } })
     ]);
     guests.appendChild(row);
+    if (guest) {
+      name.value = guest.name;
+      name.readOnly = true;
+      lastName.value = guest.lastName;
+      var category = row.querySelector('[name=category]');
+      if (guest.category && !Array.from(category.options).some(function (option) { return option.value === guest.category; })) {
+        category.appendChild(el('option', { value: guest.category, text: guest.category }));
+      }
+      category.value = guest.category;
+      row.querySelector('[name=ageGroup]').value = guest.ageGroup;
+      if (guest.response) row.querySelector('legend').after(el('p', { class: 'meta', text: guest.response }));
+    }
     updateInvitationGuestControls();
     return name;
   }
 
-  function openInvitationForm() {
+  function openInvitationForm(inv) {
+    editingInvitation = inv || null;
     setInvitationDiscard(false);
     if (!invitationDraft) {
       $('invitation-form').reset();
@@ -834,13 +850,32 @@
       $('invitation-result').hidden = true;
       $('invitation-fields').disabled = !data.invitationGuestLimit;
       $('invitation-submit').disabled = !data.invitationGuestLimit;
-      $('invitation-submit').textContent = 'Create invitation';
+      $('invitation-title').textContent = inv ? 'Edit invitation' : 'New invitation';
+      $('invitation-close').setAttribute('aria-label', inv ? 'Close edit invitation' : 'Close new invitation');
+      $('invitation-submit').textContent = inv ? 'Save changes' : 'Create invitation';
+      $('invitation-add-guest').hidden = !!inv;
       $('invitation-status').textContent = data.invitationGuestLimit ? '' :
         'Deploy the updated Apps Script and check that Guests has at least one guest name column.';
       $('invitation-deadline-default').textContent = data.deadlineText ? 'Default: ' + data.deadlineText : 'Uses the default when left blank.';
       setInvitationDeadlineBounds(data.invitationDeadlineBounds);
       $('invitation-guests').replaceChildren();
-      addInvitationGuest();
+      if (inv) {
+        var form = $('invitation-form');
+        form.elements.party.value = inv.party;
+        form.elements.deadline.value = inv.deadlineOverride || '';
+        var answers = new Map();
+        (inv.response ? inv.response.guests : []).forEach(function (guest) {
+          if (!answers.has(guest.name)) answers.set(guest.name, []);
+          answers.get(guest.name).push(guest.attending);
+        });
+        inv.invited.forEach(function (name, index) {
+          var answer = (answers.get(name) || []).shift();
+          addInvitationGuest({ name: name, lastName: inv.invitedLastNames[index] || '',
+            category: (inv.invitedCategories || [])[index] || '', ageGroup: (inv.invitedAgeGroups || [])[index] || 'adult',
+            response: answer ? guestRsvpStatus(inv, answer).text : '' });
+        });
+      } else addInvitationGuest();
+      invitationBaseline = invitationValues();
     }
     $('invitation-dialog').showModal();
     if (!invitationDraft) $('invitation-body').scrollTop = 0;
@@ -851,15 +886,22 @@
     var input = $('invitation-form').elements.deadline;
     input.min = bounds ? bounds.min : '';
     input.max = bounds ? bounds.max : '';
+    if (editingInvitation && input.value === editingInvitation.deadlineOverride) input.min = input.max = '';
+  }
+
+  function invitationValues() {
+    var form = $('invitation-form');
+    return { party: form.elements.party.value.trim(), deadline: form.elements.deadline.value,
+      guests: Array.from($('invitation-guests').children).map(function (row) {
+        return { name: row.querySelector('[name=guestName]').value.trim(), category: row.querySelector('[name=category]').value,
+          ageGroup: row.querySelector('[name=ageGroup]').value, lastName: row.querySelector('[name=lastName]').value.trim() };
+      }) };
   }
 
   function closeInvitationForm() {
     if (invitationSaving) return;
     var form = $('invitation-form');
-    var changed = !form.hidden && ($('invitation-guests').children.length > 1 ||
-      Array.from(form.querySelectorAll('input, select')).some(function (field) {
-        return field.value !== (field.name === 'ageGroup' ? 'adult' : '');
-      }));
+    var changed = !form.hidden && JSON.stringify(invitationValues()) !== JSON.stringify(invitationBaseline);
     if (changed || invitationDraft) {
       setInvitationDiscard(true);
       $('invitation-keep').focus();
@@ -874,7 +916,7 @@
     $('invitation-submit').hidden = open || $('invitation-form').hidden;
     $('invitation-status').hidden = open;
     if (open) $('invitation-discard-message').textContent = invitationDraft
-      ? 'The invitation may already be saved. Check Responses before creating it again.'
+      ? 'Your changes may already be saved. Check Responses before trying again.'
       : 'The details you entered will be lost.';
   }
 
@@ -888,11 +930,7 @@
     if (invitationSaving || !$('invitation-discard').hidden) return;
     var form = event.currentTarget, currentToken = token();
     if (!invitationDraft) {
-      var party = form.elements.party.value.trim();
-      var guests = Array.from($('invitation-guests').children).map(function (row) {
-        return { name: row.querySelector('[name=guestName]').value.trim(), category: row.querySelector('[name=category]').value,
-          ageGroup: row.querySelector('[name=ageGroup]').value, lastName: row.querySelector('[name=lastName]').value.trim() };
-      });
+      var values = invitationValues(), party = values.party, guests = values.guests;
       if (!party || guests.some(function (guest) { return !guest.name; })) {
         $('invitation-status').textContent = 'Enter a party name and a name for each guest.';
         var invalid = !party ? form.elements.party : Array.from(form.querySelectorAll('[name=guestName]')).find(function (input) {
@@ -902,16 +940,32 @@
         invalid.scrollIntoView({ block: 'nearest' });
         return;
       }
-      invitationDraft = { requestId: crypto.randomUUID(), party: party, deadline: form.elements.deadline.value, guests: guests };
+      if (editingInvitation) {
+        invitationDraft = { code: editingInvitation.code, guests: guests.map(function (guest, index) {
+          var change = { name: guest.name, slot: editingInvitation.invitedSlots[index] };
+          ['category', 'ageGroup', 'lastName'].forEach(function (key) {
+            if (guest[key] !== invitationBaseline.guests[index][key]) change[key] = guest[key];
+          });
+          return change;
+        }) };
+        ['party', 'deadline'].forEach(function (key) {
+          if (values[key] !== invitationBaseline[key]) invitationDraft[key] = values[key];
+        });
+      } else invitationDraft = Object.assign({ requestId: crypto.randomUUID() }, values);
     }
     invitationSaving = true;
     $('invitation-fields').disabled = $('invitation-submit').disabled = $('invitation-close').disabled = true;
-    $('invitation-status').textContent = 'Creating invitation…';
+    $('invitation-status').textContent = editingInvitation ? 'Saving changes…' : 'Creating invitation…';
     try {
-      var result = await API.createInvitation(currentToken, invitationDraft);
+      var result = await (editingInvitation ? API.editInvitation : API.createInvitation)(currentToken, invitationDraft);
       if (token() !== currentToken) return;
       if (result.ok) {
         invitationDraft = null;
+        if (editingInvitation) {
+          $('invitation-dialog').close();
+          fetchData(currentToken, true);
+          return;
+        }
         form.hidden = true;
         $('invitation-submit').hidden = true;
         $('invitation-link').value = result.url;
@@ -923,6 +977,7 @@
       }
       var messages = {
         bad_invitation: 'Check the party and guest names.',
+        guest_changed: 'The guest list changed. Refresh and reopen the invitation before editing it.',
         bad_deadline: 'Choose an RSVP deadline from today through the wedding day.',
         bad_default_deadline: 'The default RSVP deadline is outside the allowed range. Choose a date from today through the wedding day.',
         wedding_date_required: 'Set a valid Wedding Date in the Settings sheet.',
@@ -930,7 +985,7 @@
         guest_limit: 'This invitation exceeds the guest slots in Sheets.',
         busy: 'The dashboard is busy. Try again.',
         missing_columns: 'Add the missing Guests columns in Sheets: ' + (result.columns || []).join(', '),
-        unknown_action: 'Deploy the updated Apps Script to create invitations.',
+        unknown_action: 'Deploy the updated Apps Script to save invitations.',
         site_url_required: 'Set the HTTPS Site URL in the Settings sheet.',
         signin_required: 'Sign in again to create invitations.',
         token_expired: 'Sign in again to create invitations.'
@@ -941,14 +996,14 @@
         $('invitation-status').textContent = messages[result.error];
         return;
       }
-      $('invitation-status').textContent = 'Couldn’t confirm creation. Retry to check the same invitation.';
+      $('invitation-status').textContent = 'Couldn’t confirm the save. Retry to check the same invitation.';
     } catch (error) {
-      $('invitation-status').textContent = 'Couldn’t confirm creation. Retry to check the same invitation.';
+      $('invitation-status').textContent = 'Couldn’t confirm the save. Retry to check the same invitation.';
     } finally {
       invitationSaving = false;
       $('invitation-submit').disabled = $('invitation-close').disabled = false;
       $('invitation-fields').disabled = !!invitationDraft;
-      $('invitation-submit').textContent = invitationDraft ? 'Retry' : 'Create invitation';
+      $('invitation-submit').textContent = invitationDraft ? 'Retry' : editingInvitation ? 'Save changes' : 'Create invitation';
     }
   }
 
@@ -1161,7 +1216,10 @@
     });
     var invitationDialog = $('invitation-dialog');
     $('new-invitation').hidden = !API.createInvitation;
-    $('new-invitation').addEventListener('click', openInvitationForm);
+    $('new-invitation').addEventListener('click', function () { openInvitationForm(); });
+    $('invitation-form').elements.deadline.addEventListener('change', function () {
+      setInvitationDeadlineBounds(data.invitationDeadlineBounds);
+    });
     $('invitation-add-guest').addEventListener('click', function () {
       var name = addInvitationGuest();
       if (name) name.focus();

@@ -36,6 +36,9 @@
     createInvitation: function (token, invitation) {
       return post(Object.assign({ action: 'createInvitation', token: token }, invitation));
     },
+    editInvitation: function (token, invitation) {
+      return post(Object.assign({ action: 'editInvitation', token: token }, invitation));
+    },
     seating: function (token, plan) {
       return post(Object.assign({ action: 'seating', token: token }, plan));
     },
