@@ -243,6 +243,14 @@
       <div class="invitation-footer">
         <button type="submit" form="invitation-form" class="btn" id="invitation-submit">Create invitation</button>
         <p class="meta" id="invitation-status" role="status"></p>
+        <section id="invitation-discard" aria-labelledby="invitation-discard-title" hidden>
+          <h3 id="invitation-discard-title">Discard this invitation draft?</h3>
+          <p id="invitation-discard-message">The details you entered will be lost.</p>
+          <div class="invitation-discard-actions">
+            <button type="button" class="btn" id="invitation-keep" aria-describedby="invitation-discard-message">Keep editing</button>
+            <button type="button" class="btn btn-ghost" id="invitation-discard-confirm">Discard draft</button>
+          </div>
+        </section>
       </div>
     </dialog>
     <dialog id="edit-name-dialog" class="modal-card admin-form-dialog" aria-labelledby="edit-name-title">
