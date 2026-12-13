@@ -1021,27 +1021,65 @@
     }).catch(function () { $('feed').innerHTML = ''; $('feed').appendChild(el('p', { class: 'empty', text: 'Couldn’t load the activity. Please try again.' })); });
   }
 
+  function activityDayFormatter(timeZone) {
+    return new Intl.DateTimeFormat('en', { timeZone: timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  }
+
+  function activityDay(date, formatter) {
+    if (isNaN(date)) return '';
+    var parts = formatter.formatToParts(date);
+    return ['year', 'month', 'day'].map(function (type) {
+      return parts.find(function (part) { return part.type === type; }).value;
+    }).join('-');
+  }
+
+  function earlierActivityDay(day, days) {
+    return new Date(Date.parse(day + 'T00:00:00Z') - days * 86400000).toISOString().slice(0, 10);
+  }
+
   function renderFeed() {
     var q = feedQuery.toLowerCase();
+    var dateFilter = $('feed-date').value, zone = activity.timeZone;
+    var formatter = activityDayFormatter(zone);
+    var today = activityDay(new Date(), formatter), yesterday = earlierActivityDay(today, 1);
+    var from = { today: today, yesterday: yesterday, week: earlierActivityDay(today, 6),
+      custom: $('feed-date-from').value }[dateFilter];
+    var to = { today: today, yesterday: yesterday, week: today, custom: $('feed-date-to').value }[dateFilter];
+    if (from && to && from > to) {
+      $('feed-count').textContent = 'Choose an end date on or after the start date.';
+      $('feed').replaceChildren();
+      return;
+    }
     var ev = activity.events.filter(function (e) {
       if (feedFilter !== 'all' && e.type !== feedFilter) return false;
+      if (from || to) {
+        var day = activityDay(new Date(e.time), formatter);
+        if (!day || (from && day < from) || (to && day > to)) return false;
+      }
       if (!q) return true;
       return [e.party, e.code, e.summary, e.message, e.email].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     var rsvps = ev.filter(function (e) { return e.type === 'rsvp'; }).length;
     $('feed-count').textContent = rsvps + (rsvps === 1 ? ' RSVP or change' : ' RSVPs & changes') + ' · ' + (ev.length - rsvps) +
       (ev.length - rsvps === 1 ? ' visit' : ' visits') + (activity.truncated ? ' (showing the most recent)' : '');
-    timeline($('feed'), ev, true);
+    timeline($('feed'), ev, true, zone, today, yesterday);
   }
 
-  function timeline(box, events, showParty) {
+  function timeline(box, events, showParty, timeZone, today, yesterday) {
     box.innerHTML = '';
     if (!events.length) { box.appendChild(el('p', { class: 'empty', text: 'Nothing here yet.' })); return; }
-    var lastDay = '';
+    var lastDay = null;
+    var dayFormatter = activityDayFormatter(timeZone);
+    var timeFormatter = new Intl.DateTimeFormat(undefined, { timeZone: timeZone, hour: 'numeric', minute: '2-digit' });
     events.forEach(function (e) {
-      var d = new Date(e.time), day = isNaN(d) ? '' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-      if (day !== lastDay) { box.appendChild(el('h3', { class: 'feed-day', text: day })); lastDay = day; }
-      var time = isNaN(d) ? '' : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      var d = new Date(e.time), day = activityDay(d, dayFormatter);
+      if (day !== lastDay) {
+        var heading = !day ? 'Date unavailable' : day === today ? 'Today' : day === yesterday ? 'Yesterday' :
+          d.toLocaleDateString(undefined, { timeZone: timeZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+        box.appendChild(el('h3', { class: 'feed-day', text: heading }));
+        lastDay = day;
+      }
+      var time = !day ? '' : timeFormatter.format(d);
       var who = showParty
         ? el('button', { type: 'button', class: 'feed-party', text: e.party || e.code, onclick: function () { openHistory(e.code, e.party); } })
         : null;
@@ -1075,7 +1113,7 @@
       if (!res.ok) { $('history-meta').textContent = errorText(res); return; }
       var r = res.events.filter(function (e) { return e.type === 'rsvp'; }).length, v = res.events.length - r;
       $('history-meta').textContent = code + ' · ' + r + (r === 1 ? ' RSVP or change' : ' RSVPs & changes') + ' · ' + v + (v === 1 ? ' visit' : ' visits');
-      timeline($('history-body'), res.events, false);
+      timeline($('history-body'), res.events, false, res.timeZone);
     }).catch(function () { $('history-meta').textContent = 'Couldn’t load the history. Please try again.'; });
   }
   function closeHistory() { $('history').hidden = true; document.body.classList.remove('no-scroll'); }
@@ -1188,6 +1226,12 @@
       });
     });
     $('feed-search').addEventListener('input', function (e) { feedQuery = e.target.value.trim(); if (activity) renderFeed(); });
+    ['feed-date', 'feed-date-from', 'feed-date-to'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        $('feed-date-range').hidden = $('feed-date').value !== 'custom';
+        if (activity) renderFeed();
+      });
+    });
     $('history-close').addEventListener('click', closeHistory);
     $('history').addEventListener('click', function (e) { if (e.target === $('history')) closeHistory(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('history').hidden) closeHistory(); });
