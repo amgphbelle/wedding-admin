@@ -15,6 +15,7 @@
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
+  var nameEdit, nameSaving = false;
   var invitationGuestFieldId = 0;
 
   function el(tag, attrs, kids) {
@@ -44,6 +45,7 @@
   function showSignin() {
     setTopbarPanel(null);
     $('invitation-dialog').close();
+    $('edit-name-dialog').close();
     invitationDraft = null;
     notificationState = null;
     renderNotifications();
@@ -672,7 +674,7 @@
       return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name + (g.category === 'courtesy' ? ' · Courtesy' : '') }),
         el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' }),
         API.renameGuest ? el('button', { type: 'button', class: 'link guest-edit', text: 'Edit name',
-          'aria-label': 'Edit name for ' + g.name, onclick: function (event) { editGuestName(inv, g.name, event.currentTarget); } }) : null]);
+          'aria-label': 'Edit name for ' + g.name, onclick: function () { editGuestName(inv, g.name); } }) : null]);
     });
     var url = link(inv.code);
     var previewUrl = url && data.visitPreviewKey ? url + '&preview=' + encodeURIComponent(data.visitPreviewKey) : url;
@@ -705,17 +707,37 @@
     ]);
   }
 
-  async function editGuestName(inv, oldName, button) {
-    var entered = window.prompt('Edit guest name', oldName);
-    if (entered === null || entered.trim() === oldName) return;
-    var newName = entered.trim();
-    if (!newName || newName.length > 150) { toast('Enter a name of 1–150 characters.'); return; }
+  function editGuestName(inv, oldName) {
+    nameEdit = { code: inv.code, name: oldName };
+    $('edit-name-input').value = oldName;
+    $('edit-name-status').textContent = '';
+    $('edit-name-dialog').showModal();
+    $('edit-name-input').select();
+    document.body.classList.add('no-scroll');
+  }
+
+  function closeNameEdit() {
+    if (nameSaving) return;
+    if ($('edit-name-input').value.trim() !== nameEdit.name && !window.confirm('Discard the changes to this guest name?')) return;
+    $('edit-name-dialog').close();
+  }
+
+  async function saveGuestName(event) {
+    event.preventDefault();
+    if (nameSaving) return;
+    var input = $('edit-name-input'), status = $('edit-name-status');
+    var newName = input.value.trim();
+    if (newName === nameEdit.name) { $('edit-name-dialog').close(); return; }
+    if (!newName) { status.textContent = 'Enter a guest name.'; input.focus(); return; }
     var currentToken = token();
-    button.disabled = true;
+    nameSaving = true;
+    input.disabled = $('edit-name-submit').disabled = $('edit-name-close').disabled = true;
+    status.textContent = 'Saving name…';
     try {
-      var result = await API.renameGuest(currentToken, inv.code, oldName, newName);
+      var result = await API.renameGuest(currentToken, nameEdit.code, nameEdit.name, newName);
       if (token() !== currentToken) return;
       if (result.ok) {
+        $('edit-name-dialog').close();
         await fetchData(currentToken, true);
         return;
       }
@@ -725,11 +747,12 @@
         busy: 'The dashboard is busy. Try again.',
         unknown_action: 'Deploy the updated Apps Script to enable name editing.'
       };
-      toast(messages[result.error] || 'Couldn’t confirm the name change. Refresh before trying again.');
+      status.textContent = messages[result.error] || 'Couldn’t confirm the name change. Refresh before trying again.';
     } catch (error) {
-      toast('Couldn’t confirm the name change. Refresh before trying again.');
+      status.textContent = 'Couldn’t confirm the name change. Refresh before trying again.';
     } finally {
-      button.disabled = false;
+      nameSaving = false;
+      input.disabled = $('edit-name-submit').disabled = $('edit-name-close').disabled = false;
     }
   }
 
@@ -1044,6 +1067,27 @@
     }
   }
 
+  function bindFormDialog(dialog, closeButton, requestClose) {
+    var startedOutside = false;
+    function isBackdrop(event) {
+      if (event.target !== dialog) return false;
+      var bounds = dialog.getBoundingClientRect();
+      return event.clientX < bounds.left || event.clientX >= bounds.right ||
+        event.clientY < bounds.top || event.clientY >= bounds.bottom;
+    }
+    closeButton.addEventListener('click', requestClose);
+    dialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      requestClose();
+    });
+    dialog.addEventListener('pointerdown', function (event) { startedOutside = isBackdrop(event); });
+    dialog.addEventListener('click', function (event) {
+      if (startedOutside && isBackdrop(event)) requestClose();
+      startedOutside = false;
+    });
+    dialog.addEventListener('close', function () { document.body.classList.remove('no-scroll'); });
+  }
+
   function init() {
     $('guest-list-sort').addEventListener('change', function (event) {
       var order = event.currentTarget.value.split(':');
@@ -1059,24 +1103,9 @@
       if (name) name.focus();
     });
     $('invitation-form').addEventListener('submit', createInvitation);
-    $('invitation-close').addEventListener('click', closeInvitationForm);
-    invitationDialog.addEventListener('cancel', function (event) {
-      event.preventDefault();
-      closeInvitationForm();
-    });
-    var startedOutside = false;
-    function isInvitationBackdrop(event) {
-      if (event.target !== invitationDialog) return false;
-      var bounds = invitationDialog.getBoundingClientRect();
-      return event.clientX < bounds.left || event.clientX >= bounds.right ||
-        event.clientY < bounds.top || event.clientY >= bounds.bottom;
-    }
-    invitationDialog.addEventListener('pointerdown', function (event) { startedOutside = isInvitationBackdrop(event); });
-    invitationDialog.addEventListener('click', function (event) {
-      if (startedOutside && isInvitationBackdrop(event)) closeInvitationForm();
-      startedOutside = false;
-    });
-    invitationDialog.addEventListener('close', function () { document.body.classList.remove('no-scroll'); });
+    bindFormDialog(invitationDialog, $('invitation-close'), closeInvitationForm);
+    bindFormDialog($('edit-name-dialog'), $('edit-name-close'), closeNameEdit);
+    $('edit-name-form').addEventListener('submit', saveGuestName);
     $('invitation-copy').addEventListener('click', async function () {
       var input = $('invitation-link');
       try {
