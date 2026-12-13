@@ -142,6 +142,18 @@
       <div id="view-activity" hidden>
         <div class="toolbar">
           <input type="search" id="feed-search" placeholder="Search names, codes, messages…" aria-label="Search activity">
+          <label for="feed-date">Date</label>
+          <select id="feed-date" class="invite-category">
+            <option value="all">All dates</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="week">Last 7 days</option>
+            <option value="custom">Custom range</option>
+          </select>
+          <div id="feed-date-range" class="filters" hidden>
+            <label>From <input type="date" id="feed-date-from"></label>
+            <label>To <input type="date" id="feed-date-to"></label>
+          </div>
           <div class="filters" aria-label="Show">
             <button type="button" class="chip feed-chip is-on" data-feed="all">All</button>
             <button type="button" class="chip feed-chip" data-feed="rsvp">RSVPs &amp; changes</button>
