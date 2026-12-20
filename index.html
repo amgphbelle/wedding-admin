@@ -94,6 +94,7 @@
 
       <div class="stats" id="stats"></div>
       <p class="meta" id="seat-planning" hidden></p>
+      <p class="meta" id="invitation-distribution" role="status"></p>
       <div class="completion">
         <span>RSVP completion</span>
         <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
@@ -106,6 +107,11 @@
           <option value="all">All categories</option>
           <option value="regular">Regular guests</option>
           <option value="courtesy">Courtesy guests</option>
+        </select>
+        <select id="invite-sent-filter" class="invite-category" aria-label="Invitation distribution">
+          <option value="all">All sending statuses</option>
+          <option value="sent">Sent</option>
+          <option value="unsent">Not sent</option>
         </select>
         <div class="layout-toggle" role="group" aria-label="Response layout">
           <button type="button" class="chip is-on" data-layout="cards" aria-pressed="true">Cards</button>
