@@ -39,6 +39,9 @@
     editInvitation: function (token, invitation) {
       return post(Object.assign({ action: 'editInvitation', token: token }, invitation));
     },
+    setInvitationSent: function (token, code, sent) {
+      return post({ action: 'setInvitationSent', token: token, code: code, sent: sent });
+    },
     seating: function (token, plan) {
       return post(Object.assign({ action: 'seating', token: token }, plan));
     },
@@ -118,11 +121,18 @@
           if (r) { st.responded++; r.guests.forEach(function (g) { if (g.attending === 'yes') st.attending++; else st.declined++; }); }
           else st.awaiting += inv.guests.length;
         }
-        return { code: inv.code, party: inv.party, active: inv.active !== false, invited: inv.guests.slice(),
+        return { code: inv.code, party: inv.party, active: inv.active !== false, sentAt: inv.sentAt || '', invited: inv.guests.slice(),
           invitedSlots: inv.guests.map(function (_, index) { return String(index + 1); }),
           invitedCategories: inv.invitedCategories || [], response: r, visits: (s.visits || {})[inv.code] || null };
       });
       return later({ ok: true, admin: 'demo@example.com', couple: s.couple || window.WEDDING_DEMO_DATA.couple, stats: st, invitations: list, guestCategories: s.guestCategories || ['Family', 'Friends'], siteUrl: CFG.siteUrl || '../wedding-site/index.html', deadline: s.deadline, deadlineText: s.deadlineText, closed: false, generated: new Date().toISOString() });
+    },
+    setInvitationSent: function (token, code, sent) {
+      var s = load(), invitation = s.invitations.find(function (inv) { return inv.code === code; });
+      if (!invitation) return later({ ok: false, error: 'guest_changed' });
+      invitation.sentAt = sent ? invitation.sentAt || new Date().toISOString() : '';
+      save(s);
+      return later({ ok: true, sentAt: invitation.sentAt });
     },
     setGuestCategory: function (token, code, slot, name, category) {
       var s = load(), index = Number(slot) - 1;

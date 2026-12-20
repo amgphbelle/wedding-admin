@@ -12,6 +12,7 @@
   var seating;
   var pushSdk, pushLoading = false;
   var categoryEdits = new Map();
+  var sentEdits = new Set();
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
@@ -559,6 +560,10 @@
 
   function renderList() {
     if (!data) return;
+    var sentCount = data.invitations.filter(function (inv) { return !!inv.sentAt; }).length;
+    $('invitation-distribution').textContent = sentCount + ' sent · ' +
+      (data.invitations.length - sentCount) + ' not sent';
+    var sentFilter = $('invite-sent-filter').value;
     var q = query.toLowerCase();
     var category = $('invite-category').value;
     var items = data.invitations.slice().sort(function (a, b) {
@@ -567,6 +572,7 @@
       if (ua !== ub) return ub - ua;
       return a.party.localeCompare(b.party);
     }).filter(function (inv) {
+      if (sentFilter !== 'all' && (sentFilter === 'sent') !== !!inv.sentAt) return false;
       if (category !== 'all' && !responseGuests(inv).some(function (guest) {
         return guest.category === category && ((filter !== 'yes' && filter !== 'no') || guest.attending === filter);
       })) return false;
@@ -689,6 +695,7 @@
       ]),
       el('p', { class: 'inv-deadline', text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
         'RSVP deadline: ' + invitationDeadline(inv) }),
+      el('p', { class: 'inv-deadline', text: inv.sentAt ? 'Sent on ' + fmtDate(inv.sentAt) : 'Invitation not sent' }),
       el('ul', { class: 'guests' }, guests),
       r && r.message ? el('blockquote', { text: r.message }) : null,
       el('div', { class: 'inv-foot' }, [
@@ -700,6 +707,9 @@
             : 'Not opened yet' })
         ]),
         el('span', { class: 'foot-actions' }, [
+          API.setInvitationSent && inv.sentAt !== undefined ? el('button', { type: 'button', class: 'btn btn-ghost',
+            text: inv.sentAt ? 'Mark as not sent' : 'Mark as sent', disabled: sentEdits.has(inv.code),
+            onclick: function () { changeInvitationSent(inv); } }) : null,
           API.editInvitation && inv.invitedLastNames ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'Edit invitation',
             onclick: function () { openInvitationForm(inv); } }) : null,
           url ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }) : null,
@@ -708,6 +718,30 @@
         ])
       ])
     ]);
+  }
+
+  async function changeInvitationSent(inv) {
+    var currentToken = token(), code = inv.code;
+    if (sentEdits.has(code)) return;
+    sentEdits.add(code);
+    renderList();
+    try {
+      var result = await API.setInvitationSent(currentToken, code, !inv.sentAt);
+      if (token() !== currentToken) return;
+      if (!result.ok) {
+        toast(result.error === 'unknown_action' ? 'Deploy the updated Apps Script to track sent invitations.' :
+          'Couldn’t confirm sending status. Refresh to check.');
+        return;
+      }
+      var current = data.invitations.find(function (item) { return item.code === code; });
+      if (current) current.sentAt = result.sentAt;
+      toast(result.sentAt ? 'Invitation marked as sent' : 'Invitation marked as not sent');
+    } catch (error) {
+      if (token() === currentToken) toast('Couldn’t confirm sending status. Refresh to check.');
+    } finally {
+      sentEdits.delete(code);
+      if (token() === currentToken && data) renderList();
+    }
   }
 
   function editGuestName(inv, oldName) {
@@ -1296,6 +1330,7 @@
     $('csv').addEventListener('click', csv);
     $('search').addEventListener('input', function (e) { query = e.target.value.trim(); renderList(); });
     $('invite-category').addEventListener('change', renderList);
+    $('invite-sent-filter').addEventListener('change', renderList);
     document.querySelectorAll('[data-layout]').forEach(function (button) {
       button.addEventListener('click', function () { setLayout(button.dataset.layout); renderList(); });
     });
