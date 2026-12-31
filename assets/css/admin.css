@@ -130,7 +130,27 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 #notifications { width: min(460px, calc(100vw - 24px)); grid-template-rows: auto auto auto minmax(0, 1fr); max-height: calc(100dvh - 100px); }
 #notifications:not([hidden]) { display: grid; }
 #settings { max-height: calc(100dvh - 100px); overflow: auto; }
-.admin-form-dialog { color: var(--ink); width: min(600px, calc(100% - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); border-radius: 12px; padding: 0; overflow: hidden; }
+.admin-form-dialog {
+  --form-viewport-height: 100vh;
+  --form-top-gap: calc(12px + env(safe-area-inset-top, 0px));
+  --form-bottom-gap: calc(12px + env(safe-area-inset-bottom, 0px));
+  --form-available-height: calc(var(--form-viewport-height) - var(--form-top-gap) - var(--form-bottom-gap));
+  position: fixed;
+  inset: auto 0;
+  top: calc(var(--form-viewport-top, 0px) + var(--form-top-gap) + var(--form-available-height) / 2);
+  transform: translateY(-50%);
+  margin: 0 auto;
+  color: var(--ink);
+  width: min(600px, calc(100% - 24px));
+  height: fit-content;
+  max-height: var(--form-available-height);
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+@supports (height: 100dvh) {
+  .admin-form-dialog { --form-viewport-height: 100dvh; }
+}
 .admin-form-dialog[open] { display: flex; flex-direction: column; }
 .admin-form-dialog::backdrop { background: rgba(0, 0, 0, .62); }
 .admin-form-dialog .modal-head, .admin-form-dialog .invitation-footer { flex-shrink: 0; }
