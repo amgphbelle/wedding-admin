@@ -753,7 +753,7 @@
     nameEdit = { code: inv.code, name: oldName };
     $('edit-name-input').value = oldName;
     $('edit-name-status').textContent = '';
-    $('edit-name-dialog').showModal();
+    openFormDialog($('edit-name-dialog'));
     $('edit-name-input').select();
     document.body.classList.add('no-scroll');
   }
@@ -918,7 +918,7 @@
       } else addInvitationGuest();
       invitationBaseline = invitationValues();
     }
-    $('invitation-dialog').showModal();
+    openFormDialog($('invitation-dialog'));
     if (!invitationDraft) $('invitation-body').scrollTop = 0;
     document.body.classList.add('no-scroll');
   }
@@ -1228,8 +1228,25 @@
     }
   }
 
+  function sizeFormDialog(dialog) {
+    var viewport = window.visualViewport;
+    if (!viewport || !viewport.height) return;
+    dialog.style.setProperty('--form-viewport-height', viewport.height + 'px');
+    dialog.style.setProperty('--form-viewport-top', viewport.offsetTop + 'px');
+  }
+
+  function openFormDialog(dialog) {
+    sizeFormDialog(dialog);
+    dialog.showModal();
+  }
+
   function bindFormDialog(dialog, closeButton, requestClose) {
     var startedOutside = false;
+    if (window.visualViewport) {
+      function resizeOpenDialog() { if (dialog.open) sizeFormDialog(dialog); }
+      window.visualViewport.addEventListener('resize', resizeOpenDialog);
+      window.visualViewport.addEventListener('scroll', resizeOpenDialog);
+    }
     function isBackdrop(event) {
       if (event.target !== dialog) return false;
       var bounds = dialog.getBoundingClientRect();
