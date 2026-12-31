@@ -888,6 +888,7 @@
       $('invitation-close').setAttribute('aria-label', inv ? 'Close edit invitation' : 'Close new invitation');
       $('invitation-submit').textContent = inv ? 'Save changes' : 'Create invitation';
       $('invitation-add-guest').hidden = !!inv;
+      $('invitation-details-access').hidden = !inv;
       $('invitation-status').textContent = data.invitationGuestLimit ? '' :
         'Deploy the updated Apps Script and check that Guests has at least one guest name column.';
       $('invitation-deadline-default').textContent = data.deadlineText ? 'Default: ' + data.deadlineText : 'Uses the default when left blank.';
@@ -897,6 +898,7 @@
         var form = $('invitation-form');
         form.elements.party.value = inv.party;
         form.elements.deadline.value = inv.deadlineOverride || '';
+        form.elements.allowDetailsAfterDeadline.checked = !!inv.allowDetailsAfterDeadline;
         var answers = new Map();
         (inv.response ? inv.response.guests : []).forEach(function (guest) {
           if (!answers.has(guest.name)) answers.set(guest.name, []);
@@ -926,6 +928,7 @@
   function invitationValues() {
     var form = $('invitation-form');
     return { party: form.elements.party.value.trim(), deadline: form.elements.deadline.value,
+      allowDetailsAfterDeadline: form.elements.allowDetailsAfterDeadline.checked,
       guests: Array.from($('invitation-guests').children).map(function (row) {
         return { name: row.querySelector('[name=guestName]').value.trim(), category: row.querySelector('[name=category]').value,
           ageGroup: row.querySelector('[name=ageGroup]').value, lastName: row.querySelector('[name=lastName]').value.trim() };
@@ -982,10 +985,10 @@
           });
           return change;
         }) };
-        ['party', 'deadline'].forEach(function (key) {
+        ['party', 'deadline', 'allowDetailsAfterDeadline'].forEach(function (key) {
           if (values[key] !== invitationBaseline[key]) invitationDraft[key] = values[key];
         });
-      } else invitationDraft = Object.assign({ requestId: crypto.randomUUID() }, values);
+      } else invitationDraft = { requestId: crypto.randomUUID(), party: party, deadline: values.deadline, guests: guests };
     }
     invitationSaving = true;
     $('invitation-fields').disabled = $('invitation-submit').disabled = $('invitation-close').disabled = true;
