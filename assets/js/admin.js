@@ -12,7 +12,7 @@
   var seating;
   var pushSdk, pushLoading = false;
   var categoryEdits = new Map();
-  var sentEdits = new Set();
+  var invitationOptionEdits = new Set();
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
@@ -693,6 +693,11 @@
     var label = !inv.active ? 'Switched off' : st === 'yes' ? 'Attending' : st === 'no' ? 'Declined'
       : st === 'mixed' ? countOf(inv, 'yes') + ' of ' + inv.response.guests.length + ' attending'
       : guestRsvpStatus(inv, '').text;
+    var options = [];
+    if (API.setInvitationSent && inv.sentAt !== undefined) options.push(invitationOption(inv, 'sentAt', 'Sent'));
+    if (API.editInvitation && inv.allowDetailsAfterDeadline !== undefined) {
+      options.push(invitationOption(inv, 'allowDetailsAfterDeadline', 'Allow details after RSVP closes'));
+    }
     return el('article', { class: 'inv inv-' + st + (inv.active ? '' : ' inv-off') }, [
       el('div', { class: 'inv-head' }, [
         el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code })]),
@@ -700,21 +705,12 @@
       ]),
       el('p', { class: 'inv-deadline', text: inv.deadlineInvalid ? 'RSVP deadline needs a valid date' :
         'RSVP deadline: ' + invitationDeadline(inv) }),
-      el('p', { class: 'inv-deadline', text: inv.sentAt ? 'Sent on ' + fmtDate(inv.sentAt) : 'Invitation not sent' }),
+      options.length ? el('div', { class: 'inv-options' }, options) : null,
       el('ul', { class: 'guests' }, guests),
       r && r.message ? el('blockquote', { text: r.message }) : null,
       el('div', { class: 'inv-foot' }, [
-        el('span', { class: 'foot-meta' }, [
-          [r && r.email, r && r.updated ? 'Replied ' + fmtDate(r.updated) : isNoResponse(inv) ? 'No response' : 'No reply yet'].filter(Boolean).join(' · '),
-          el('br'),
-          el('span', { class: 'visits', text: inv.visits
-            ? 'Opened ' + inv.visits.count + (inv.visits.count === 1 ? ' time' : ' times') + ' · last ' + fmtDate(inv.visits.last)
-            : 'Not opened yet' })
-        ]),
+        r && r.email ? el('span', { class: 'foot-meta', text: r.email }) : null,
         el('span', { class: 'foot-actions' }, [
-          API.setInvitationSent && inv.sentAt !== undefined ? el('button', { type: 'button', class: 'btn btn-ghost',
-            text: inv.sentAt ? 'Mark as not sent' : 'Mark as sent', disabled: sentEdits.has(inv.code),
-            onclick: function () { changeInvitationSent(inv); } }) : null,
           API.editInvitation && inv.invitedLastNames ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'Edit invitation',
             onclick: function () { openInvitationForm(inv); } }) : null,
           url ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }) : null,
@@ -725,26 +721,37 @@
     ]);
   }
 
-  async function changeInvitationSent(inv) {
+  function invitationOption(inv, field, label) {
+    return el('label', {}, [el('input', { type: 'checkbox', name: field, checked: !!inv[field],
+      disabled: invitationOptionEdits.has(inv.code), onchange: function (event) {
+        saveInvitationOption(inv, field, event.currentTarget.checked);
+      } }), label]);
+  }
+
+  async function saveInvitationOption(inv, field, checked) {
     var currentToken = token(), code = inv.code;
-    if (sentEdits.has(code)) return;
-    sentEdits.add(code);
+    if (invitationOptionEdits.has(code)) return;
+    invitationOptionEdits.add(code);
+    var sent = field === 'sentAt';
     renderList();
     try {
-      var result = await API.setInvitationSent(currentToken, code, !inv.sentAt);
+      var result = sent ? await API.setInvitationSent(currentToken, code, checked) :
+        await API.editInvitation(currentToken, {
+          code: code, allowDetailsAfterDeadline: checked,
+          guests: inv.invited.map(function (name, index) { return { name: name, slot: inv.invitedSlots[index] }; })
+        });
       if (token() !== currentToken) return;
       if (!result.ok) {
-        toast(result.error === 'unknown_action' ? 'Deploy the updated Apps Script to track sent invitations.' :
-          'Couldn’t confirm sending status. Refresh to check.');
+        toast('Couldn’t confirm the invitation update. Refresh to check.');
         return;
       }
       var current = data.invitations.find(function (item) { return item.code === code; });
-      if (current) current.sentAt = result.sentAt;
-      toast(result.sentAt ? 'Invitation marked as sent' : 'Invitation marked as not sent');
+      if (current) current[field] = sent ? result.sentAt : checked;
+      toast(sent ? (checked ? 'Invitation marked as sent' : 'Invitation marked as not sent') : 'Details access updated');
     } catch (error) {
-      if (token() === currentToken) toast('Couldn’t confirm sending status. Refresh to check.');
+      if (token() === currentToken) toast('Couldn’t confirm the invitation update. Refresh to check.');
     } finally {
-      sentEdits.delete(code);
+      invitationOptionEdits.delete(code);
       if (token() === currentToken && data) renderList();
     }
   }
