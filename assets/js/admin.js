@@ -12,7 +12,7 @@
   var seating;
   var pushSdk, pushLoading = false;
   var categoryEdits = new Map();
-  var invitationOptionEdits = new Set();
+  var invitationOptionEdits = new Map();
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
@@ -562,11 +562,15 @@
     }
   }
 
-  function renderList() {
-    if (!data) return;
+  function renderInvitationDistribution() {
     var sentCount = data.invitations.filter(function (inv) { return !!inv.sentAt; }).length;
     $('invitation-distribution').textContent = sentCount + ' sent · ' +
       (data.invitations.length - sentCount) + ' not sent';
+  }
+
+  function renderList() {
+    if (!data) return;
+    renderInvitationDistribution();
     var sentFilter = $('invite-sent-filter').value;
     var q = query.toLowerCase();
     var category = $('invite-category').value;
@@ -722,18 +726,25 @@
   }
 
   function invitationOption(inv, field, label) {
-    return el('label', {}, [el('input', { type: 'checkbox', name: field, checked: !!inv[field],
-      disabled: invitationOptionEdits.has(inv.code), onchange: function (event) {
-        saveInvitationOption(inv, field, event.currentTarget.checked);
-      } }), label]);
+    var key = inv.code + ':' + field;
+    var pending = invitationOptionEdits.get(key);
+    var input = el('input', { type: 'checkbox', name: field, checked: pending ? pending.checked : !!inv[field],
+      disabled: !!pending, onchange: function (event) {
+        saveInvitationOption(inv, field, key, event.currentTarget);
+      } });
+    if (pending) pending.input = input;
+    return el('label', {}, [input, label]);
   }
 
-  async function saveInvitationOption(inv, field, checked) {
+  async function saveInvitationOption(inv, field, key, input) {
     var currentToken = token(), code = inv.code;
-    if (invitationOptionEdits.has(code)) return;
-    invitationOptionEdits.add(code);
+    if (invitationOptionEdits.has(key)) return;
+    var checked = input.checked;
+    var pending = { checked: checked, input: input };
+    invitationOptionEdits.set(key, pending);
+    input.disabled = true;
     var sent = field === 'sentAt';
-    renderList();
+    var saved = false;
     try {
       var result = sent ? await API.setInvitationSent(currentToken, code, checked) :
         await API.editInvitation(currentToken, {
@@ -747,12 +758,20 @@
       }
       var current = data.invitations.find(function (item) { return item.code === code; });
       if (current) current[field] = sent ? result.sentAt : checked;
-      toast(sent ? (checked ? 'Invitation marked as sent' : 'Invitation marked as not sent') : 'Details access updated');
+      saved = true;
     } catch (error) {
       if (token() === currentToken) toast('Couldn’t confirm the invitation update. Refresh to check.');
     } finally {
-      invitationOptionEdits.delete(code);
-      if (token() === currentToken && data) renderList();
+      invitationOptionEdits.delete(key);
+      if (token() === currentToken && data) {
+        var latest = data.invitations.find(function (item) { return item.code === code; });
+        pending.input.checked = !!(latest || inv)[field];
+        pending.input.disabled = false;
+        if (saved && sent) {
+          if ($('invite-sent-filter').value === 'all') renderInvitationDistribution();
+          else renderList();
+        }
+      }
     }
   }
 
