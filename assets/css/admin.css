@@ -219,6 +219,9 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .inv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .inv h2 { font-family: var(--serif); font-weight: 600; font-size: 30px; margin: 0; line-height: 1.05; color: var(--burgundy-deep); }
 .inv-deadline { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.inv-options { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 13px; }
+.inv-options label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+.inv-options input { margin: 0; accent-color: var(--burgundy); }
 .code { font-size: 12px; letter-spacing: .12em; color: var(--muted); }
 .pill { max-width: 48%; text-align: center; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
 .pill-yes, .pill-mixed { background: #E6F0E2; color: #285438; }
