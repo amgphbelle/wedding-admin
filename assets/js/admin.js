@@ -298,7 +298,7 @@
 
   /* ---------------- dashboard ---------------- */
   function statusOf(inv) {
-    if (!inv.response) return 'wait';
+    if (!inv.response) return isNoResponse(inv) ? 'no-response' : 'wait';
     var y = countOf(inv, 'yes'), n = inv.response.guests.length;
     return y === n ? 'yes' : y === 0 ? 'no' : 'mixed';
   }
@@ -307,6 +307,10 @@
   }
   function isAwaitingReply(inv) {
     return inv.active && !inv.response && !inv.closed && !inv.deadlineInvalid;
+  }
+
+  function isNoResponse(inv) {
+    return inv.active && !inv.response && inv.closed && !inv.deadlineInvalid;
   }
 
   function responseGuests(inv) {
@@ -375,9 +379,9 @@
 
   function guestRsvpStatus(invitation, answer) {
     var text = answer === 'yes' ? 'Attending' : answer === 'no' ? 'Declined'
-      : invitation.deadlineInvalid ? 'Invalid deadline' : invitation.closed ? 'Closed · No reply' : 'Awaiting reply';
+      : invitation.deadlineInvalid ? 'Invalid deadline' : isNoResponse(invitation) ? 'No response' : 'Awaiting reply';
     if (!invitation.active) return { text: answer ? text + ' · Switched off' : 'Switched off', pill: 'off' };
-    return { text: text, pill: answer || 'wait' };
+    return { text: text, pill: answer || (isNoResponse(invitation) ? 'no-response' : 'wait') };
   }
 
   function guestRsvpCell(status) {
@@ -579,6 +583,7 @@
       if (filter === 'yes' && !countOf(inv, 'yes')) return false;      // anyone attending (incl. split invitations)
       if (filter === 'no' && !countOf(inv, 'no')) return false;        // anyone declining (incl. split invitations)
       if (filter === 'wait' && !isAwaitingReply(inv)) return false;
+      if (filter === 'no-response' && !isNoResponse(inv)) return false;
       if (filter === 'msg' && !(inv.response && inv.response.message)) return false;
       if (filter === 'opened' && (!isAwaitingReply(inv) || !inv.visits)) return false;
       if (filter === 'unopened' && (!isAwaitingReply(inv) || inv.visits)) return false;
@@ -679,7 +684,7 @@
       if (view === 'responses' && (filter === 'yes' || filter === 'no') && g.attending !== filter) cls += ' g-dim';
       var mark = g.attending === 'yes' ? '✓' : g.attending === 'no' ? '✕' : '…';
       return el('li', { class: cls }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), el('span', { text: g.name + (g.category === 'courtesy' ? ' · Courtesy' : '') }),
-        el('span', { class: 'guest-status', text: g.attending === 'yes' ? 'Attending' : g.attending === 'no' ? 'Declined' : 'No response yet' }),
+        el('span', { class: 'guest-status', text: guestRsvpStatus(inv, g.attending).text }),
         API.renameGuest ? el('button', { type: 'button', class: 'link guest-edit', text: 'Edit name',
           'aria-label': 'Edit name for ' + g.name, onclick: function () { editGuestName(inv, g.name); } }) : null]);
     });
@@ -687,7 +692,7 @@
     var previewUrl = url && data.visitPreviewKey ? url + '&preview=' + encodeURIComponent(data.visitPreviewKey) : url;
     var label = !inv.active ? 'Switched off' : st === 'yes' ? 'Attending' : st === 'no' ? 'Declined'
       : st === 'mixed' ? countOf(inv, 'yes') + ' of ' + inv.response.guests.length + ' attending'
-      : inv.deadlineInvalid ? 'Invalid deadline' : inv.closed ? 'Closed · No reply' : 'Awaiting reply';
+      : guestRsvpStatus(inv, '').text;
     return el('article', { class: 'inv inv-' + st + (inv.active ? '' : ' inv-off') }, [
       el('div', { class: 'inv-head' }, [
         el('div', {}, [el('h2', { text: inv.party }), el('span', { class: 'code', text: inv.code })]),
@@ -700,7 +705,7 @@
       r && r.message ? el('blockquote', { text: r.message }) : null,
       el('div', { class: 'inv-foot' }, [
         el('span', { class: 'foot-meta' }, [
-          [r && r.email, r && r.updated ? 'Replied ' + fmtDate(r.updated) : 'No reply yet'].filter(Boolean).join(' · '),
+          [r && r.email, r && r.updated ? 'Replied ' + fmtDate(r.updated) : isNoResponse(inv) ? 'No response' : 'No reply yet'].filter(Boolean).join(' · '),
           el('br'),
           el('span', { class: 'visits', text: inv.visits
             ? 'Opened ' + inv.visits.count + (inv.visits.count === 1 ? ' time' : ' times') + ' · last ' + fmtDate(inv.visits.last)
