@@ -16,6 +16,7 @@
   var notificationState;
   var activeTopbarButton;
   var invitationDraft, invitationSaving = false;
+  var pendingInvitationEdits = new Set();
   var editingInvitation, invitationBaseline;
   var nameEdit, nameSaving = false;
   var invitationGuestFieldId = 0;
@@ -31,7 +32,7 @@
     (kids || []).forEach(function (c) { if (c != null) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return n;
   }
-  function toast(t) { var n = $('toast'); n.textContent = t; n.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { n.classList.remove('on'); }, 2200); }
+  function toast(t, duration) { var n = $('toast'); n.textContent = t; n.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { n.classList.remove('on'); }, duration || 2200); }
   function fmtDate(iso) {
     if (!iso) return '';
     var d = new Date(iso); if (isNaN(d)) return String(iso);
@@ -716,6 +717,7 @@
         r && r.email ? el('span', { class: 'foot-meta', text: r.email }) : null,
         el('span', { class: 'foot-actions' }, [
           API.editInvitation && inv.invitedLastNames ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'Edit invitation',
+            disabled: pendingInvitationEdits.has(inv.code),
             onclick: function () { openInvitationForm(inv); } }) : null,
           url ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'History', onclick: function () { openHistory(inv.code, inv.party); } }) : null,
           url ? el('button', { type: 'button', class: 'btn btn-ghost', text: 'Copy link', onclick: function () { copy(url); } }) : null,
@@ -729,7 +731,7 @@
     var key = inv.code + ':' + field;
     var pending = invitationOptionEdits.get(key);
     var input = el('input', { type: 'checkbox', name: field, checked: pending ? pending.checked : !!inv[field],
-      disabled: !!pending, onchange: function (event) {
+      disabled: !!pending || (field === 'allowDetailsAfterDeadline' && pendingInvitationEdits.has(inv.code)), onchange: function (event) {
         saveInvitationOption(inv, field, key, event.currentTarget);
       } });
     if (pending) pending.input = input;
@@ -993,6 +995,29 @@
     $('invitation-dialog').close();
   }
 
+  async function saveInvitationEdit(invitation, draft, currentToken) {
+    pendingInvitationEdits.add(invitation.code);
+    renderList();
+    var reason = '';
+    try {
+      var result = await API.editInvitation(currentToken, draft);
+      if (!result.ok) {
+        reason = result.message || (result.error === 'unknown_action' ? 'Deploy the updated Apps Script.' :
+          /^(signin_required|token_expired)$/.test(result.error) ? 'Sign in again before retrying.' :
+          'Refresh to check the invitation before retrying.');
+      }
+    } catch (error) {
+      reason = 'The connection was interrupted. Refresh to check whether the edit was saved.';
+    } finally {
+      pendingInvitationEdits.delete(invitation.code);
+      if (token() === currentToken && data) {
+        renderList();
+        if (reason) toast('Couldn’t save ' + invitation.party + '. ' + reason, 10000);
+        else fetchData(currentToken, true);
+      }
+    }
+  }
+
   async function createInvitation(event) {
     event.preventDefault();
     if (invitationSaving || !$('invitation-discard').hidden) return;
@@ -1009,7 +1034,7 @@
         return;
       }
       if (editingInvitation) {
-        invitationDraft = { code: editingInvitation.code, guests: guests.map(function (guest, index) {
+        var draft = { code: editingInvitation.code, notifyOnFailure: true, guests: guests.map(function (guest, index) {
           var change = { name: guest.name, slot: editingInvitation.invitedSlots[index] };
           ['category', 'ageGroup', 'lastName'].forEach(function (key) {
             if (guest[key] !== invitationBaseline.guests[index][key]) change[key] = guest[key];
@@ -1017,23 +1042,21 @@
           return change;
         }) };
         ['party', 'deadline', 'allowDetailsAfterDeadline'].forEach(function (key) {
-          if (values[key] !== invitationBaseline[key]) invitationDraft[key] = values[key];
+          if (values[key] !== invitationBaseline[key]) draft[key] = values[key];
         });
+        $('invitation-dialog').close();
+        saveInvitationEdit(editingInvitation, draft, currentToken);
+        return;
       } else invitationDraft = { requestId: crypto.randomUUID(), party: party, deadline: values.deadline, guests: guests };
     }
     invitationSaving = true;
     $('invitation-fields').disabled = $('invitation-submit').disabled = $('invitation-close').disabled = true;
-    $('invitation-status').textContent = editingInvitation ? 'Saving changes…' : 'Creating invitation…';
+    $('invitation-status').textContent = 'Creating invitation…';
     try {
-      var result = await (editingInvitation ? API.editInvitation : API.createInvitation)(currentToken, invitationDraft);
+      var result = await API.createInvitation(currentToken, invitationDraft);
       if (token() !== currentToken) return;
       if (result.ok) {
         invitationDraft = null;
-        if (editingInvitation) {
-          $('invitation-dialog').close();
-          fetchData(currentToken, true);
-          return;
-        }
         form.hidden = true;
         $('invitation-submit').hidden = true;
         $('invitation-link').value = result.url;
@@ -1071,7 +1094,7 @@
       invitationSaving = false;
       $('invitation-submit').disabled = $('invitation-close').disabled = false;
       $('invitation-fields').disabled = !!invitationDraft;
-      $('invitation-submit').textContent = invitationDraft ? 'Retry' : editingInvitation ? 'Save changes' : 'Create invitation';
+      $('invitation-submit').textContent = invitationDraft ? 'Retry' : 'Create invitation';
     }
   }
 
