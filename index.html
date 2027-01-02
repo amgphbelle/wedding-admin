@@ -204,8 +204,20 @@
               <select id="seating-picker" aria-label="Choose an open seat" disabled><option value="">Choose an open seat</option></select>
               <button type="button" class="btn btn-ghost" id="seating-remove" disabled>Unseat guest</button>
             </div>
-            <div class="seating-legend"><span>Open chair</span><span>Seated guest</span></div>
-            <div class="seating-map-controls">
+            <div class="seating-map-controls layout-toggle" role="group" aria-label="Seating view">
+              <button type="button" class="chip is-on" id="seating-floor-view" aria-pressed="true">Floor plan</button>
+              <button type="button" class="chip" id="seating-table-view" aria-pressed="false">Table view</button>
+            </div>
+            <div id="seating-table-panel" hidden>
+              <div class="seating-controls">
+                <label for="seating-table-picker">Table</label>
+                <select id="seating-table-picker"></select>
+                <button type="button" class="btn btn-ghost" id="seating-show-table">Show on floor plan</button>
+              </div>
+              <ol id="seating-table-seats" class="seating-table-seats" aria-label="Seats at selected table"></ol>
+            </div>
+            <div class="seating-legend" id="seating-map-legend"><span>Open chair</span><span>Seated guest</span></div>
+            <div class="seating-map-controls" id="seating-map-controls">
               <div class="layout-toggle" role="group" aria-label="Floor plan orientation">
                 <button type="button" class="chip is-on" id="seating-portrait" aria-pressed="true">Portrait</button>
                 <button type="button" class="chip" id="seating-landscape" aria-pressed="false">Landscape</button>
