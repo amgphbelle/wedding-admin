@@ -71,6 +71,12 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 6
 .seating-legend span + span::before { background: var(--burgundy); }
 .seating button:disabled { opacity: .55; cursor: default; }
 .seating-map-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.seating-table-seats { list-style: none; margin: 12px 0 0; padding: 0; }
+.seating-table-seats li { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.seating-table-seats li > :first-child { flex: 1 1 180px; text-align: start; }
+.seating-table-seats button { min-height: 44px; overflow-wrap: anywhere; }
+.seating-table-seats button[aria-pressed="true"] { background: var(--pearl); }
+.seating-chair.is-table-highlighted::before { box-shadow: 0 0 0 3px var(--gold-deep); }
 .seating-scroll { overflow: auto; max-height: 65vh; border: 1px solid var(--line); background: #fff; touch-action: pan-x pan-y; }
 .seating-scroll.can-pan .seating-layout { cursor: grab; user-select: none; }
 .seating-scroll.is-panning, .seating-scroll.is-panning * { cursor: grabbing; }
