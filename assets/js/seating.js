@@ -13,6 +13,9 @@ window.createSeatingPlanner = function (api, token, el) {
   var portraitButton = byId('portrait'), landscapeButton = byId('landscape');
   var portraitWidth = 1122, portraitHeight = 1402;
   var guests = new Map(), seats = new Map(), assignments = {};
+  var tablePicker = byId('table-picker'), tableList = byId('table-seats');
+  var tablePanel = byId('table-panel'), floorView = byId('floor-view'), tableView = byId('table-view');
+  var tableSeats = new Map();
   var revision = '', selected = '', dragging = '', request = 0, loaded = false, busy = false, dirty = false;
   var saveTimer, saveFailed = false, conflicted = false, draftStored = false;
   var saving = false, editVersion = 0;
@@ -93,6 +96,10 @@ window.createSeatingPlanner = function (api, token, el) {
     var couple = table[0] === 'COUPLE';
     var options = el('optgroup', { label: table[1] });
     picker.appendChild(options);
+    var tableOption = el('option', { value: table[0], text: table[1] });
+    tablePicker.appendChild(tableOption);
+    var group = { name: table[1], option: tableOption, seats: [] };
+    tableSeats.set(table[0], group);
     for (let i = 0; i < (couple ? 2 : 10); i++) {
       let id = table[0] + '-' + (i + 1);
       var angle = i * Math.PI / 5;
@@ -142,6 +149,7 @@ window.createSeatingPlanner = function (api, token, el) {
       var option = el('option', { value: id, text: 'Seat ' + (i + 1) });
       options.appendChild(option);
       seats.set(id, { button: button, label: label, table: table[1], option: option, x: x, y: y, rotation: rotation });
+      group.seats.push(id);
     }
   });
 
@@ -188,6 +196,71 @@ window.createSeatingPlanner = function (api, token, el) {
     zoomOut.disabled = zoom <= 0.5;
     zoomIn.disabled = zoom >= 4;
   }
+
+  function setTableView(showTable) {
+    tablePanel.hidden = !showTable;
+    scroll.hidden = byId('map-controls').hidden = byId('map-legend').hidden = showTable;
+    [[floorView, !showTable], [tableView, showTable]].forEach(function (entry) {
+      entry[0].classList.toggle('is-on', entry[1]);
+      entry[0].setAttribute('aria-pressed', String(entry[1]));
+    });
+    if (showTable) renderTableSeats();
+    else resizePlan();
+  }
+
+  function renderTableSeats() {
+    tableSeats.forEach(function (table) {
+      var count = table.seats.filter(function (id) { return guests.has(assignments[id]); }).length;
+      table.option.textContent = table.name + ' · ' + count + ' of ' + table.seats.length + ' seated';
+    });
+    if (tablePanel.hidden) return;
+    var table = tableSeats.get(tablePicker.value);
+    var focused = tableList.contains(document.activeElement) ? document.activeElement.dataset.seatAction : null;
+    tableList.replaceChildren(...table.seats.map(function (id, index) {
+      var guest = guests.get(assignments[id]);
+      var label = 'Seat ' + (index + 1) + ' · ' + (guest ? guest.name : 'Open seat');
+      var seatButton = el('button', { type: 'button', class: 'btn btn-ghost', text: label,
+        'data-seat-action': id, disabled: busy && !saving || (!guest && editingBlocked()),
+        'aria-pressed': guest ? String(guest.id === selected) : null,
+        onclick: function () {
+          if (guest) selectGuest(guest.id);
+          else if (selected) assign(selected, id);
+          else status('Select a confirmed guest first.');
+        } });
+      var canSwap = guest && selected && guest.id !== selected && !editingBlocked() && canSit(selected, id) &&
+        (!seatOf(selected) || canSit(guest.id, seatOf(selected)));
+      return el('li', {}, [seatButton, canSwap ? el('button', { type: 'button', class: 'btn btn-ghost',
+        text: 'Swap with selected', 'aria-label': 'Swap selected guest with ' + guest.name,
+        'data-seat-action': id + '-swap', onclick: function () { swap(selected, id); } }) : null]);
+    }));
+    if (focused) {
+      var next = Array.from(tableList.querySelectorAll('button')).find(function (button) {
+        return button.dataset.seatAction === focused || button.dataset.seatAction === focused.replace(/-swap$/, '');
+      });
+      if (next) next.focus({ preventScroll: true });
+    }
+  }
+
+  function showTableOnPlan() {
+    var table = tableSeats.get(tablePicker.value);
+    setTableView(false);
+    changeZoom(Math.max(zoom, 2.25));
+    seats.forEach(function (seat, id) { seat.button.classList.toggle('is-table-highlighted', table.seats.includes(id)); });
+    var frame = scroll.getBoundingClientRect();
+    var markers = table.seats.map(function (id) { return seats.get(id).button.getBoundingClientRect(); });
+    var center = markers.reduce(function (point, rect) {
+      return [point[0] + rect.left + rect.width / 2, point[1] + rect.top + rect.height / 2];
+    }, [0, 0]).map(function (sum) { return sum / markers.length; });
+    scroll.scrollLeft += center[0] - frame.left - scroll.clientWidth / 2;
+    scroll.scrollTop += center[1] - frame.top - scroll.clientHeight / 2;
+    scroll.focus({ preventScroll: true });
+    scroll.scrollIntoView({ block: 'nearest' });
+  }
+
+  floorView.addEventListener('click', function () { setTableView(false); });
+  tableView.addEventListener('click', function () { setTableView(true); });
+  tablePicker.addEventListener('change', renderTableSeats);
+  byId('show-table').addEventListener('click', showTableOnPlan);
 
   portraitButton.addEventListener('click', function () { orientPlan(false); });
   landscapeButton.addEventListener('click', function () { orientPlan(true); });
@@ -345,6 +418,7 @@ window.createSeatingPlanner = function (api, token, el) {
       (selectedSeat ? ' · ' + selectedSeat.label : '') +
       (guest.party && guest.party !== guest.name ? ' · ' + guest.party : '') : '';
     byId('count').textContent = (guests.size - assigned) + ' unseated · ' + assigned + ' seated · ' + (seats.size - assigned) + ' open seats';
+    renderTableSeats();
   }
 
   function render() { renderControls(); renderRoster(); }
